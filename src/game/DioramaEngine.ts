@@ -50,6 +50,7 @@ import {
 } from './models';
 import {
   ROAD_LOOP_RADIUS,
+  AUTO_SAVE_STORAGE_KEY,
   SAVE_STORAGE_KEY,
   computeBlockStackY,
   createCitizen,
@@ -63,6 +64,7 @@ import {
   getTerrainZone,
   groundHeightAt,
   isOnLand,
+  newestCity,
   serializeWorld,
   snapToGrid,
   stepCitizenNeeds,
@@ -641,6 +643,8 @@ export class DioramaEngine {
   private keepReceipt!: KeepYourReceiptEngine;
   private keepReceiptModels!: KeepYourReceiptModelsHandle;
   private fjord!: FjordHandle;
+  private cityPlayed = false; // nothing is kept until somebody has played
+  private cityKeptAt = 0;
   private readonly clearView = new ClearView();
   private clearViewAt = -1;
   private readonly roamOffset = ROAM_CAMERA.clone();
@@ -672,6 +676,7 @@ export class DioramaEngine {
   private boundPointerDown: (e: PointerEvent) => void;
   private boundPointerUp: (e: PointerEvent) => void;
   private boundHashChange: () => void;
+  private boundPageHide: () => void;
 
   constructor(container: HTMLElement, callbacks: DioramaEngineCallbacks) {
     this.container = container;
@@ -680,7 +685,7 @@ export class DioramaEngine {
 
     // Load saved world if available, else starter seed
     const saved = typeof window !== 'undefined'
-      ? deserializeWorld(window.localStorage.getItem(SAVE_STORAGE_KEY))
+      ? newestCity(window.localStorage.getItem(SAVE_STORAGE_KEY), window.localStorage.getItem(AUTO_SAVE_STORAGE_KEY))
       : null;
     this.world = saved ?? createStarterWorld();
     this.cityClimates = this.world.cityClimates ?? createDefaultCityClimates();
@@ -701,6 +706,7 @@ export class DioramaEngine {
     this.boundPointerDown = (e) => this.onPointerDown(e);
     this.boundPointerUp = (e) => this.onPointerUp(e);
     this.boundHashChange = () => this.tryImportHashTravelPacket();
+    this.boundPageHide = () => this.keepCity();
 
     this.agentBusy = new AgentBusyEngine(this.screenwriter.getSnapshot().cast);
     this.keepReceipt = new KeepYourReceiptEngine(
@@ -3638,6 +3644,21 @@ export class DioramaEngine {
     this.emitHudSnapshot();
   }
 
+  /** The city keeps itself while you play, so a reload gives back neither the credits you spent nor the shop you bought. */
+  private keepCity() {
+    if (!this.cityPlayed || this.disposed) return;
+    this.cityKeptAt = this.elapsed;
+    // The fog belongs to the story, not to the city.
+    const world = this.keepReceipt.isActive()
+      ? { ...this.world, atmosphere: { ...this.world.atmosphere, weather: 'clear' as const } }
+      : this.world;
+    try {
+      window.localStorage.setItem(AUTO_SAVE_STORAGE_KEY, serializeWorld(world));
+    } catch {
+      // private mode or a full disk: the Save button says so when it is pressed
+    }
+  }
+
   public saveWorldToStorage(): boolean {
     try {
       const payload = serializeWorld(this.world);
@@ -3729,6 +3750,7 @@ export class DioramaEngine {
     this.rebuildAllDynamicMeshes();
     this.applyAtmosphereVisuals(false);
     soundEngine.playPlace();
+    this.keepCity();
     this.lastFeedback = 'Reset to fresh Harborblock & Frostspire Archipelago.';
     this.emitHudSnapshot();
   }
@@ -4169,6 +4191,7 @@ export class DioramaEngine {
     if (!Number.isFinite(amount) || amount <= 0) return amount === 0;
     if (this.world.cash < amount) return false;
     this.world.cash -= amount;
+    this.keepCity();
     this.emitHudSnapshot();
     return true;
   }
@@ -5038,6 +5061,7 @@ export class DioramaEngine {
     this.applyAtmosphereVisuals(true);
     this.playerPos.set(0, groundHeightAt(0, 3.6), 3.6);
     this.playerMesh.position.copy(this.playerPos);
+    if (this.camera.position.y < this.playerPos.y) this.snapRoamCamera();
     if (this.keepReceiptModels) {
       this.keepReceiptModels.overworldGroup.visible = false;
     }
@@ -5061,6 +5085,7 @@ export class DioramaEngine {
     this.playerYaw = Math.PI;
     this.playerMesh.position.copy(this.playerPos);
     this.playerMesh.rotation.y = this.playerYaw;
+    if (this.camera.position.y < this.playerPos.y) this.snapRoamCamera();
 
     this.world.cash -= SOUP_PRICE;
     const res = this.keepReceipt.buySoupAtMina(timeLabel);
@@ -5081,6 +5106,7 @@ export class DioramaEngine {
     this.playerYaw = Math.PI;
     this.playerMesh.position.copy(this.playerPos);
     this.playerMesh.rotation.y = this.playerYaw;
+    if (this.camera.position.y < this.playerPos.y) this.snapRoamCamera();
 
     this.keepReceipt.triggerTwoPisEncounter();
     this.spawnBurst(cx, groundHeightAt(cx, cz) + 1.6, DUSK_LANDMARKS.cartoonPiSpot.z, 0x22d3ee, 16);
@@ -5131,6 +5157,13 @@ export class DioramaEngine {
     this.emitHudSnapshot();
   }
 
+  /** Puts the walking camera behind you at once. Without it the camera drifts up through the ground. */
+  private snapRoamCamera() {
+    this.clearViewAt = -1;
+    this.camera.position.set(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z).add(ROAM_CAMERA);
+    this.camera.lookAt(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
+  }
+
   public exit14FirstStreetBasement() {
     this.keepReceipt.exitBasement();
     const s14 = DUSK_LANDMARKS.shop14FirstStreet;
@@ -5138,6 +5171,7 @@ export class DioramaEngine {
     this.playerYaw = 0;
     this.playerMesh.position.copy(this.playerPos);
     this.playerMesh.rotation.y = this.playerYaw;
+    if (this.camera.position.y < this.playerPos.y) this.snapRoamCamera();
     soundEngine.playPlace();
     this.lastFeedback = 'Stepped back onto First Street outside 14 First Street.';
     this.emitHudSnapshot();
@@ -5152,6 +5186,7 @@ export class DioramaEngine {
     this.playerYaw = Math.PI;
     this.playerMesh.position.copy(this.playerPos);
     this.playerMesh.rotation.y = this.playerYaw;
+    if (this.camera.position.y < this.playerPos.y) this.snapRoamCamera();
 
     this.spawnBurst(cx, groundHeightAt(cx, cz) + 1.5, cz, 0xf43f5e, 20);
     this.keepReceipt.confrontCartoonYou();
@@ -5188,6 +5223,7 @@ export class DioramaEngine {
     window.addEventListener('keyup', this.boundKeyUp);
     window.addEventListener('blur', this.boundBlur);
     window.addEventListener('hashchange', this.boundHashChange);
+    window.addEventListener('pagehide', this.boundPageHide);
     const dom = this.renderer.domElement;
     dom.addEventListener('pointermove', this.boundPointerMove);
     dom.addEventListener('pointerdown', this.boundPointerDown);
@@ -7642,7 +7678,11 @@ export class DioramaEngine {
       const simDt = this.adrenalineTimer > 0 ? dt * 0.3 : dt;
       this.elapsed += simDt;
       this.updateAmbientWorld(simDt);
-      if (this.phase === 'playing') this.updateThings(simDt);
+      if (this.phase === 'playing') {
+        this.updateThings(simDt);
+        this.cityPlayed = true;
+        if (this.elapsed - this.cityKeptAt > 5) this.keepCity();
+      }
 
       if (this.phase === 'title') {
         // Harborblock Live TV Broadcast Console: smoothly glides between channels & tracked personas
@@ -7735,6 +7775,7 @@ export class DioramaEngine {
   };
 
   public dispose() {
+    this.keepCity();
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
@@ -7744,6 +7785,7 @@ export class DioramaEngine {
     window.removeEventListener('keyup', this.boundKeyUp);
     window.removeEventListener('blur', this.boundBlur);
     window.removeEventListener('hashchange', this.boundHashChange);
+    window.removeEventListener('pagehide', this.boundPageHide);
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointermove', this.boundPointerMove);
     dom.removeEventListener('pointerdown', this.boundPointerDown);

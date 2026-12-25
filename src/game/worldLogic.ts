@@ -24,6 +24,8 @@ import { BOARDWALK_BOUNDS, isPointOnBoardwalkPier } from './duetMerger.ts';
 import { isOnFjordShore } from '../shared/fjordPlace.ts';
 
 export const SAVE_STORAGE_KEY = 'harborblock_city_save_v1';
+/** The city keeps itself here while you play. The save you make by hand stays yours, in its own place. */
+export const AUTO_SAVE_STORAGE_KEY = 'harborblock_city_auto_v1';
 export const ISLAND_RADIUS = 30;
 export const ROAD_LOOP_RADIUS = 14;
 export const ROAD_HALF_WIDTH = 2.4;
@@ -481,4 +483,12 @@ export function deserializeWorld(raw: string | null): WorldSaveData | null {
   } catch {
     return null;
   }
+}
+
+/** The city to go on with after a reload: whichever of the two saves is newer. */
+export function newestCity(byHand: string | null, byItself: string | null): WorldSaveData | null {
+  const hand = deserializeWorld(byHand);
+  const auto = deserializeWorld(byItself);
+  if (!hand || !auto) return hand ?? auto;
+  return (Date.parse(auto.savedAt) || 0) >= (Date.parse(hand.savedAt) || 0) ? auto : hand;
 }

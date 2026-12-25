@@ -56,6 +56,8 @@ export function KeepYourReceiptPanel({
 }: KeepYourReceiptPanelProps) {
   const [sceneOpen, setSceneOpen] = useState(false);
   const [narrow] = useState(() => window.innerWidth < 640);
+  // Below this width the deck and the scene card in the middle would overlap.
+  const [tight] = useState(() => window.innerWidth < 1440);
   const leaseOpen = firstStreetStage === 'vacant';
   // The first time the player reaches the basement while 14 First is still for lease, the scene plays.
   useEffect(() => {
@@ -82,9 +84,9 @@ export function KeepYourReceiptPanel({
       {/* Top Row: Left Story & Investigation Deck + Right Receipt Book & Return Controls */}
       <div className="flex items-start justify-between gap-4">
         <DraggableBox
-          // On a phone one card shows at a time: the deck folds while the scene is open.
-          key={narrow && sceneOpen ? 'scene' : 'deck'}
-          startFolded={narrow && (sceneOpen || !!kr.activeDialogue)}
+          // Where both don't fit, one card shows at a time: the deck folds while the scene is open.
+          key={tight && sceneOpen ? 'scene' : 'deck'}
+          startFolded={(tight && sceneOpen) || (narrow && !!kr.activeDialogue)}
           id="kr-main-deck"
           title="Keep Your Receipt · 14 First Street"
           defaultPosition={narrow ? { x: 12, y: 68 } : { x: 20, y: 20 }}

@@ -10,6 +10,7 @@ import {
   getShopUpgradeCost,
   getTerrainZone,
   groundHeightAt,
+  newestCity,
   serializeWorld,
   stepCitizenNeeds,
 } from './worldLogic.ts';
@@ -78,4 +79,15 @@ test('findOpenSpotFor respects land, coast, and water zones', () => {
   const landSpot = findOpenSpotFor('land', []);
   const landZone = getTerrainZone(landSpot.x, landSpot.z);
   assert.ok(landZone === 'city_lot' || landZone === 'plaza');
+});
+
+test('after a reload the city goes on from the newest save, by hand or by itself', () => {
+  const city = (cash: number, savedAt: string) => JSON.stringify({ ...createStarterWorld(), cash, savedAt });
+  const early = city(100, '2026-12-25T10:00:00.000Z');
+  const late = city(200, '2026-12-25T11:00:00.000Z');
+  assert.equal(newestCity(early, late)?.cash, 200);
+  assert.equal(newestCity(late, early)?.cash, 200);
+  assert.equal(newestCity(null, early)?.cash, 100);
+  assert.equal(newestCity(early, 'broken')?.cash, 100);
+  assert.equal(newestCity(null, null), null);
 });

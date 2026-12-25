@@ -123,3 +123,10 @@ describe("all 3 spine", () => {
     assert.ok(opened.things[0].solids.some((solid) => solid.make === "gable"));
   });
 });
+
+test("a night's receipt never prints the same line twice", () => {
+  for (let i = 0; i < 200; i += 1) {
+    const { receiptLines } = runReturnCatchup({ subject: `visitor-${i}`, lastSeenMinute: 1000, nowMinute: 2440, firstStreet: initialFirstStreet(1000) });
+    assert.equal(new Set(receiptLines).size, receiptLines.length, receiptLines.join(" / "));
+  }
+});

@@ -56,7 +56,8 @@ defineSystem('shop', (shop, t, world, dt) => {
   m.next = (m.next ?? 0) + 1;
   const good = stocked[m.next % stocked.length];
   good.left -= 1;
-  world.sell(good.price);
+  // The town keeps what its own shops earn; only the other shops pay the visitor.
+  if (shop?.owner !== 'town') world.sell(good.price);
 });
 
 // "moves": { "kind": "spin" | "bob" | "circle", "speed": 1, "size": 1 }

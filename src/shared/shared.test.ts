@@ -81,6 +81,11 @@ test('a shop sells its own goods at its own price, only while open, until the sh
   w.hour = 10; for (let i = 0; i < 300; i += 1) tickThings([a], w, 1); assert.equal(cash, 8);
   w.day = 2; for (let i = 0; i < 300; i += 1) tickThings([a], w, 1); assert.equal(cash, 16);
 });
+test('a shop the town owns sells its goods but never pays the visitor', () => {
+  let cash = 0; const a = live({ ...SHOP, shop: { ...SHOP.shop, owner: 'town' } });
+  for (let i = 0; i < 60; i += 1) tickThings([a], { hour: 10, day: 1, sell: (n) => { cash += n; } }, 1);
+  assert.equal(cash, 0); assert.equal((a.memory as any).goods[0].left, 0);
+});
 test('a shop open past midnight is open at 1 and closed at 5', () => { assert.equal(isOpen(20, 2, 1), true); assert.equal(isOpen(20, 2, 5), false); });
 test('the moves part turns and bobs a thing around its own spot', () => {
   const a = live({ moves: { kind: 'circle', size: 3, speed: 1 } }), w = { hour: 12, day: 1, sell: () => {} };

@@ -18,6 +18,8 @@ const SOCIAL = [
   "The ferry crew chalked your name on the board, then wiped it off.",
 ];
 
+const CASH_STAYS = "CASH STAYS IN THE HARBOR";
+
 export type ReturnResult = {
   elapsedMinutes: number;
   capped: boolean;
@@ -97,9 +99,9 @@ export function runReturnCatchup(input: {
       ? "Something is waiting on the counter: " + waitingObject + "."
       : "The harbor kept your seat warm.";
   const stamp = hashChain(events);
-  const footer = RETURN_RECEIPTS.footers[
-    [...stamp].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % RETURN_RECEIPTS.footers.length
-  ];
+  // This line is on every receipt already, so it can't be the footer as well.
+  const footers = RETURN_RECEIPTS.footers.filter((f) => f !== CASH_STAYS);
+  const footer = footers[[...stamp].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % footers.length];
   const money = events.reduce((sum, e) => sum + Math.abs(e.amount), 0);
   const receiptLines = elapsed < 30
     ? ["HARBORBLOCK CITY", "You were barely gone.", physicalChange, "STAMP " + stamp]
@@ -110,7 +112,7 @@ export function runReturnCatchup(input: {
         ...new Set([...events.map((e) => e.caption).filter((c) => c !== physicalChange)].slice(-5)),
         physicalChange,
         "MONEY MOVED " + money + " CREDITS",
-        "CASH STAYS IN THE HARBOR",
+        CASH_STAYS,
         footer,
         "STAMP " + stamp,
       ];

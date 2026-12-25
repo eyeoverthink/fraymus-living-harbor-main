@@ -1,7 +1,7 @@
-// The ten LANDING-ALL3 checks, one command: npm run check:all3
-//   --play       only checks 5 to 9 (about ten seconds)
+// The ten LANDING-ALL3 checks, and one for the wallet and the camera, one command: npm run check:all3
+//   --play       only checks 5 to 9, and 11 (about ten seconds)
 //   --pictures   also save what the camera saw, in tools/play/pictures/ (not committed)
-// Checks 5 to 9 play the real engine with no browser. They prove what stands in the city and what the camera
+// Checks 5 to 9 and 11 play the real engine with no browser. They prove what stands in the city and what the camera
 // has in view. They can't prove how it looks on a graphics card, nor how the page around it is laid out.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +13,8 @@ const args = new Set(process.argv.slice(2));
 const pictures = args.has('--pictures') ? path.join(root, 'tools/play/pictures') : null;
 const rows = [];
 const run = (cmd, a) => new Promise((done) => {
-  const p = spawn(cmd, a, { cwd: root, env: { ...process.env, CI: '1' } });
+  // On Windows npm and npx are .cmd files, and those only start through the shell.
+  const p = spawn(cmd, a, { cwd: root, env: { ...process.env, CI: '1' }, shell: process.platform === 'win32' });
   let out = '';
   p.stdout.on('data', (d) => { out += d; });
   p.stderr.on('data', (d) => { out += d; });
@@ -190,6 +191,31 @@ await check(9, 'Passport arrival: credits 0, walletCredits 0', async (must) => {
   const last = engine.duetBoardwalk.getSnapshot();
   must(engine.world.cash === held, 'and the wallet does not change');
   must(last.lastImportedDeclaredCredits === 0 && last.lastImportedHolder === 'Islander', 'credits 0, walletCredits 0');
+});
+
+await check(11, 'Your wallet is yours: no free money, no refund, and the camera stays above the street', async (must) => {
+  game.setPhase('playing');
+  engine.enterKeepYourReceiptWorld();
+  await game.advance(1000);
+  const still = engine.world.cash;
+  await game.advance(60_000);
+  must(engine.world.cash === still, 'standing still for a minute earns nothing');
+  engine.buySoupAtMina();
+  must(engine.unlock14FirstStreet().ok, 'down to the basement');
+  await game.advance(2000);
+  must(engine.camera.position.y < -5, 'the camera is down there too');
+  engine.exit14FirstStreetBasement();
+  let low = engine.camera.position.y;
+  for (let i = 0; i < 40; i++) { await game.advance(50); low = Math.min(low, engine.camera.position.y); }
+  must(low > engine.playerPos.y + 1, 'back upstairs it is above the street at once');
+  engine.exitKeepYourReceiptWorld();
+  must(engine.spendCredits(30), '30 credits spent');
+  const left = engine.world.cash;
+  page.hide(true); page.hide(false);
+  const again = new g.DioramaEngine(page.document.createElement('div'), { onHudUpdate() {} });
+  const kept = again.world.cash;
+  again.dispose();
+  must(kept === left, 'and still spent after a reload, with no Save pressed');
 });
 
 if (!args.has('--play')) {

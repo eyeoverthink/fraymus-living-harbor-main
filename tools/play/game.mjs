@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { bundleGame, bundleScreens } from './build.mjs';
 import { virtualPage } from './virtual.mjs';
 import { takePicture } from './eye.mjs';
@@ -22,7 +23,7 @@ function realCanvas() {
 export async function screens() {
   const file = path.join(os.tmpdir(), `harbor-screens-${process.pid}.mjs`);
   await bundleScreens(file);
-  const s = await import(file);
+  const s = await import(pathToFileURL(file).href);
   fs.unlinkSync(file);
   return s;
 }
@@ -43,7 +44,7 @@ export async function openGame({ width = 1280, height = 720, pictures = null, be
   globalThis.WebSocket = class { constructor(u) { sent.push(['socket', u]); } };
   Object.defineProperty(navigator, 'sendBeacon', { value: (u) => { sent.push(['beacon', u]); return true; }, configurable: true });
   beforeStart?.(page);
-  const g = await import(file);
+  const g = await import(pathToFileURL(file).href);
   fs.unlinkSync(file);
 
   const game = { page, g, sent, warnings, canvas: !!canvas, hud: null, phase: 'title', stage: null, looks: 0 };

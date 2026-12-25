@@ -52,3 +52,10 @@
   display: none;
 }
 
+/* A phone has no room for these two as well: Pause was pushed off the screen. */
+@media (max-width: 639px) {
+  .hud-walking > :is([data-testid='btn-open-persona-life'], [data-testid='btn-save-city']) {
+    display: none;
+  }
+}
+

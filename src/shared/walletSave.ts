@@ -1,5 +1,5 @@
-// The wallet (world.cash) is kept in the city save, harborblock_city_save_v1, which the player writes by
-// hand. A lease contribution is charged to that same save at once, so reloading the save can't refund it.
+// The wallet (world.cash) is kept with the city: by itself while you play, and in harborblock_city_save_v1,
+// which the player writes by hand. A lease contribution is charged to that same save at once, so reloading the save can't refund it.
 // Only the cash field changes; everything else in the save stays exactly as the player saved it.
 export function chargeSavedCity(raw: string | null, amount: number): string | null {
   if (!raw || !(amount > 0)) return null;

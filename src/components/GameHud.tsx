@@ -285,7 +285,7 @@ export function GameHud({
       {/* Mateo Valdez Cold Open Incoming FrayPhone Call Popup */}
       {focus.call && hud.campaign.incomingCall?.active && !hud.cinematicMode && (
         <div
-          className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,420px)]"
+          className="fixed top-[188px] sm:top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,420px)]"
           data-testid="incoming-call-card"
         >
           <div className="bg-[#0b1322]/96 border-2 border-amber-400/75 rounded-2xl p-4 shadow-2xl">
@@ -341,7 +341,7 @@ export function GameHud({
         !hud.cinematicMode &&
         !hud.campaign.inUnderGrid && (
           <div
-            className="fixed top-[84px] left-[164px] z-20 pointer-events-auto w-[min(65vw,380px)]"
+            className="fixed top-[188px] sm:top-[84px] left-[164px] z-20 pointer-events-auto w-[min(65vw,380px)]"
             data-testid="sky-anomaly-banner"
           >
             <div className="bg-[#160f1e]/95 border border-rose-400/65 rounded-xl px-3.5 py-2.5 shadow-2xl">
@@ -376,7 +376,7 @@ export function GameHud({
         !hud.campaign.incomingCall?.active &&
         !hud.cinematicMode && (
           <div
-            className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,390px)]"
+            className="fixed top-[188px] sm:top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,390px)]"
             data-testid="phone-toast-banner"
           >
             <div className="bg-[#0c1424]/96 border border-teal-400/55 rounded-2xl px-3.5 py-2.5 shadow-2xl flex items-center gap-3">
@@ -472,7 +472,7 @@ export function GameHud({
       {/* Active Harborblock Transit Ride-Along Banner */}
       {hud.transit.ridingMode && !hud.campaign.incomingCall?.active && !hud.cinematicMode && (
         <div
-          className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,480px)]"
+          className="fixed top-[188px] sm:top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,480px)]"
           data-testid="transit-riding-bar"
         >
           <div className="bg-[#0a1322]/96 border-2 border-amber-400/70 rounded-xl px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-between gap-2.5">
@@ -525,7 +525,7 @@ export function GameHud({
         !hud.campaign.incomingCall?.active &&
         !hud.cinematicMode && (
           <div
-            className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,510px)]"
+            className="fixed top-[188px] sm:top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,510px)]"
             data-testid="interior-chamber-bar"
           >
             <div className="bg-[#0b1424]/96 border border-amber-400/55 rounded-xl px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-between gap-2.5">
@@ -810,7 +810,7 @@ export function GameHud({
       {/* Sub-Surface Under-Grid Vault HUD Banner (Terminal Decryptors + Return to Surface) */}
       {hud.campaign.inUnderGrid && !hud.transit.ridingMode && !hud.campaign.incomingCall?.active && !hud.cinematicMode && (
         <div
-          className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,470px)]"
+          className="fixed top-[188px] sm:top-[74px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[min(92vw,470px)]"
           data-testid="undergrid-hud"
         >
           <div className="bg-[#06111c]/95 border border-cyan-400/65 rounded-xl px-4 py-2.5 shadow-2xl">
@@ -983,7 +983,7 @@ export function GameHud({
       )}
 
       {/* Top Perimeter Strip: Left Readout + Right Utility Buttons */}
-      <div className={`flex items-start justify-between gap-3 p-3 sm:p-4 ${hud.cinematicMode ? 'hidden' : ''}`}>
+      <div className={`flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-3 gap-y-2 p-3 sm:p-4 ${hud.cinematicMode ? 'hidden' : ''}`}>
         {/* Top-Left Compact World Readout (Zero static pills, tabular numerals) */}
         <div
           className="pointer-events-auto bg-[#0e1522]/90 border border-white/12 rounded-xl px-3 py-2 shadow-lg max-w-[68vw] sm:max-w-none"
@@ -1065,7 +1065,7 @@ export function GameHud({
         </div>
 
         {/* Top-Right Compact Utility Icon Buttons */}
-        <div className={`pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0 ${focus.tools ? '' : 'hud-walking'}`}>
+        <div className={`pointer-events-auto ml-auto flex flex-wrap sm:flex-nowrap justify-end max-w-full items-center gap-1.5 sm:gap-2 shrink-0 ${focus.tools ? '' : 'hud-walking'}`}>
           <button
             type="button"
             tabIndex={-1}
@@ -1286,6 +1286,7 @@ export function GameHud({
             tabIndex={-1}
             aria-label="Save city"
             title="Save City"
+            data-testid="btn-save-city"
             onClick={(e) => {
               e.currentTarget.blur();
               onSave();

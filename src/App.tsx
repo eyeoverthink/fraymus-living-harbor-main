@@ -11,6 +11,7 @@ import { QuickTripModal } from './components/QuickTripModal';
 import { FrayPhoneDrawer, type MainPhoneTab } from './components/FrayPhoneDrawer';
 import { WorkstationModal, type WorkstationTabId } from './components/WorkstationModal';
 import { PersonaLifeModal } from './components/PersonaLifeModal';
+import { MinecraftAiArenaModal } from './components/MinecraftAiArenaModal';
 import { KeepYourReceiptPanel } from './components/KeepYourReceiptPanel';
 import { ReturnReceiptCard } from './components/ReturnReceiptCard';
 import { FerryDeskDrop } from './components/FerryDeskDrop';
@@ -188,6 +189,7 @@ export default function App() {
   const [workstationOpen, setWorkstationOpen] = useState(false);
   const [workstationTab, setWorkstationTab] = useState<WorkstationTabId>('places');
   const [personaLifeOpen, setPersonaLifeOpen] = useState(false);
+  const [minecraftArenaOpen, setMinecraftArenaOpen] = useState(false);
   const [ferryDesk, setFerryDesk] = useState<{ open: boolean; file: File | null }>({ open: false, file: null });
 
   const phaseRef = useRef<GamePhase>(phase);
@@ -955,6 +957,22 @@ export default function App() {
           onJoinStudyGroup={(slug) => engineRef.current?.joinPersonaStudyGroup(slug)}
           onContributeMutualAid={(slug) => engineRef.current?.contributePersonaMutualAid(slug)}
         />
+      )}
+
+      {phase === 'playing' && (
+        <div className="absolute top-4 right-4 z-40">
+          <button
+            onClick={() => setMinecraftArenaOpen(true)}
+            className="px-4 py-2.5 bg-amber-950/80 hover:bg-amber-900 border border-amber-500/50 rounded-xl text-amber-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
+          >
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+            ⚡ Fraymus Minecraft AI Arena (12 Models)
+          </button>
+        </div>
+      )}
+
+      {phase === 'playing' && minecraftArenaOpen && (
+        <MinecraftAiArenaModal onClose={() => setMinecraftArenaOpen(false)} />
       )}
 
       {phase === 'paused' && (

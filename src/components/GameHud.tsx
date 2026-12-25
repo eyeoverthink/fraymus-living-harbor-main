@@ -81,6 +81,7 @@ interface GameHudProps {
   onToggleRadio: () => void;
   onAnswerPayphone: () => void;
   onOpenStudioModal: () => void;
+  onOpenMinecraftArena?: () => void;
   onOpenQuickTrip: () => void;
   onOpenGlbModal: () => void;
   onOpenFrayPhone: () => void;
@@ -158,6 +159,7 @@ export function GameHud({
   onToggleRadio,
   onAnswerPayphone,
   onOpenStudioModal,
+  onOpenMinecraftArena,
   onOpenQuickTrip,
   onOpenGlbModal,
   onOpenFrayPhone,

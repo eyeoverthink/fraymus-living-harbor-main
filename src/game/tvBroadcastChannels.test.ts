@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { getHomeTvChannel, computeTvCameraPose, stepTvChannel } from './tvBroadcastChannels';
+import { getHomeTvChannel, computeTvCameraPose, stepTvChannel } from './tvBroadcastChannels.ts';
 import type { PersonaLifeSnapshot } from './personaLifeEngine';
 
 test('tvBroadcastChannels includes Channel 8 Nordic Fjord screen-saver', () => {

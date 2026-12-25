@@ -251,6 +251,7 @@ import {
   DuetBoardwalkEngine,
   WEST_MAINLAND_TERMINAL,
   carryPlayerWithRiverboat,
+  PASSPORT_ARRIVAL_COPY,
   decodeTravelPacketHash,
   localPassportReturnUrl,
   isPointOnBoardwalkPier,
@@ -2463,9 +2464,10 @@ export class DioramaEngine {
   public importTravelPacket(rawHashOrJson: string): boolean {
     const parsed = decodeTravelPacketHash(rawHashOrJson, {
       approvedBackOrigins: this.duetBoardwalk.getApprovedBackOrigins(),
+      seenNonces: this.duetBoardwalk.seenPassportNonces,
     });
     if (!parsed) {
-      this.lastFeedback = 'Rejected malformed or oversized Cross-World Passport (#passport=, #duet=, or JSON).';
+      this.lastFeedback = 'Rejected passport: malformed, oversized, a tampered stamp, or a stamp already used here.';
       this.emitHudSnapshot();
       return false;
     }
@@ -2496,7 +2498,7 @@ export class DioramaEngine {
     soundEngine.playPromptMagic();
     const who = parsed.holderName ? `${parsed.holderName} · ` : '';
     const backWarn = parsed.rejectedBackUrl ? ' (unapproved return URL dropped)' : '';
-    this.lastFeedback = `Passport stamped! ${who}Arrived from ${parsed.originWorld.replace(/_/g, ' ')} — local purse kept at ${Math.round(this.world.cash)} CR (declared ${parsed.walletCredits} CR unverified)${backWarn}.`;
+    this.lastFeedback = `Passport stamped! ${who}Arrived from ${parsed.originWorld.replace(/_/g, ' ')}. ${PASSPORT_ARRIVAL_COPY}${backWarn}`;
     this.emitHudSnapshot();
     return true;
   }

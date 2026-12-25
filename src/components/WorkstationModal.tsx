@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
+import { PASSPORT_COPY } from '../shared/passportStamp.ts';
 import type { CastId } from '../game/characterBible';
 import {
   CROSSING_FERRY_FARE,
@@ -1657,14 +1658,12 @@ export function WorkstationModal({
                 <div className="pt-2 border-t border-white/10 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="font-semibold text-slate-200">
-                      Arrive with Passport (#passport= base64url, legacy #duet=, or JSON — local purse never inflated by URL)
+                      Arrive with Passport (#passport=, legacy #duet=, or JSON). {PASSPORT_COPY}
                     </span>
                     {hud.duet.lastImportedFrom && (
                       <span className="font-mono-num text-teal-300">
                         Last arrival: {hud.duet.lastImportedHolder} ({hud.duet.lastImportedFrom.replace(/_/g, ' ')})
-                        {hud.duet.lastImportedDeclaredCredits !== null
-                          ? ` · declared ${hud.duet.lastImportedDeclaredCredits} CR (unverified)`
-                          : ''}
+                        {' · credits 0, walletCredits 0'}
                       </span>
                     )}
                   </div>
@@ -1684,8 +1683,8 @@ export function WorkstationModal({
                         const ok = onImportTravelPacket(importDraft);
                         setImportStatus(
                           ok
-                            ? 'Passport arrived! Local purse preserved (URL-supplied credits kept unverified).'
-                            : 'Rejected passport — malformed, oversized, or invalid UTF-8 payload.',
+                            ? `Passport arrived. ${PASSPORT_COPY}`
+                            : 'Rejected passport: malformed, oversized, a tampered stamp, or a stamp already used here.',
                         );
                         if (ok) setImportDraft('');
                       }}

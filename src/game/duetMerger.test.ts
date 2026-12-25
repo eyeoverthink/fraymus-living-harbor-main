@@ -19,6 +19,7 @@ import {
   resolveHarborPlaceAlias,
   sampleRiverboatPose,
 } from './duetMerger.ts';
+import { passportStamp } from '../shared/passportStamp.ts';
 
 describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World Ferry Passport', () => {
   it('tracks Riverboat sailing pose and moving deck-floor translation accurately', () => {
@@ -263,7 +264,9 @@ describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World
     );
     assert.ok(legacyStreetPassport);
     assert.equal(legacyStreetPassport!.holderName, 'Old Bram');
-    assert.equal(legacyStreetPassport!.walletCredits, 612);
+    // Cash stays in the harbor: the declared 612 is never echoed back.
+    assert.equal(legacyStreetPassport!.walletCredits, 0);
+    assert.equal(legacyStreetPassport!.credits, 0);
     assert.equal(legacyStreetPassport!.originWorld, 'fraymus_street');
     assert.equal(legacyStreetPassport!.weather, 'rain');
     assert.equal(legacyStreetPassport!.clockMinute, 540);
@@ -391,7 +394,8 @@ describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World
     const outbound = duet.departOnCrossWorldFerry({
       destinationWorld: 'fraymus_city',
       holderName: decoded!.holderName,
-      playerCash: decoded!.walletCredits,
+      // The local purse pays the fare; the passport's declared 640 never becomes spendable here.
+      playerCash: 640,
       glowingShells: 3,
       timeOfDay: 'day',
       weather: 'clear',
@@ -413,5 +417,27 @@ describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World
     assert.deepEqual(redecoded!.skills, { walking: 7, carrying: 4, driving: 2, talking: 6 });
     assert.equal(redecoded!.extraFields?.factionBadge, 'harbor-guild');
     assert.equal(redecoded!.extraFields?.duetSessionNonce, 'fx-9912');
+  });
+  it('gates arrivals with the passport stamp: clean Island passes, tamper and replay reject, cash zeroed', () => {
+    const seen = new Set<string>();
+    const island = decodeTravelPacketHash(
+      encodePassport({ format: 'fraymus-passport-v1', id: 'traveler-1', name: 'Islander', from: 'island', hour: 9, credits: 50, walletCredits: 50 }),
+      { seenNonces: seen },
+    );
+    assert.ok(island, 'clean fraymus-passport-v1 from The Island still arrives');
+    assert.equal(island!.credits, 0);
+    assert.equal(island!.walletCredits, 0);
+
+    const stamped = {
+      format: 'fraymus-passport-v1', id: 'traveler-2', subject: 'traveler-2', name: 'Stamped',
+      issuedMinute: 100, nonce: 'n-1', stamp: passportStamp('traveler-2', 100, 'n-1'), credits: 77, walletCredits: 77,
+    };
+    const first = decodeTravelPacketHash(encodePassport(stamped), { seenNonces: seen });
+    assert.ok(first);
+    assert.equal(first!.walletCredits, 0);
+    assert.equal(first!.credits, 0);
+    assert.equal(first!.extraFields?.nonce, undefined, 'stamp fields are not echoed onward');
+    assert.equal(decodeTravelPacketHash(encodePassport(stamped), { seenNonces: seen }), null, 'replayed nonce rejected');
+    assert.equal(decodeTravelPacketHash(encodePassport({ ...stamped, nonce: 'n-2' }), { seenNonces: new Set() }), null, 'tampered stamp rejected');
   });
 });

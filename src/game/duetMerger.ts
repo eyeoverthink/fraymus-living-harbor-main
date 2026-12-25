@@ -12,6 +12,10 @@
 
 import type { TimeOfDay, WeatherType } from './types.ts';
 import { timeOfDayAt } from '../shared/passport.ts';
+import { PASSPORT_COPY, verifyPassportPacket } from '../shared/passportStamp.ts';
+
+// Player copy for every arrival: no money ever crosses a passport.
+export const PASSPORT_ARRIVAL_COPY = PASSPORT_COPY;
 
 export type InteriorChamberId =
   | 'overworld'
@@ -93,6 +97,7 @@ export interface CommonwealthTravelPacket {
   rejectedBackUrl?: boolean;
   hour?: number;
   walletCredits: number;
+  credits?: number;
   declaredCreditsUnverified?: boolean;
   glowingShells: number;
   timeOfDay: TimeOfDay;
@@ -566,7 +571,7 @@ export function encodeTravelPacketHash(packet: CommonwealthTravelPacket): string
  */
 export function decodeTravelPacketHash(
   raw: string | null | undefined,
-  options?: { approvedBackOrigins?: readonly string[] },
+  options?: { approvedBackOrigins?: readonly string[]; seenNonces?: Set<string> },
 ): CommonwealthTravelPacket | null {
   if (!raw || typeof raw !== 'string' || raw.length > MAX_PASSPORT_RAW_LENGTH) return null;
 
@@ -683,6 +688,13 @@ export function decodeTravelPacketHash(
         ? body.passportId.trim().slice(0, 80)
         : undefined;
 
+  // Stamp gate: clean fraymus-passport-v1 packets (no stamp fields) pass for Island compatibility;
+  // a tampered stamp, an incomplete stamp, or a nonce this harbor has already seen is turned away.
+  if (options?.seenNonces) {
+    const gate = verifyPassportPacket({ ...body, subject: typeof body.subject === 'string' ? body.subject : idVal }, options.seenNonces);
+    if (!gate.ok) return null;
+  }
+
   const KNOWN_PASSPORT_KEYS = new Set([
     'version',
     'v',
@@ -725,6 +737,10 @@ export function decodeTravelPacketHash(
     'ferryAccount',
     'timestampIso',
     'issuedAt',
+    'subject',
+    'issuedMinute',
+    'nonce',
+    'stamp',
   ]);
   const extraFields: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(body)) {
@@ -747,7 +763,9 @@ export function decodeTravelPacketHash(
     ...(validBack ? { back: validBack } : {}),
     ...(rejectedBackUrl ? { rejectedBackUrl: true } : {}),
     ...(hourVal !== undefined ? { hour: hourVal } : {}),
-    walletCredits: Math.max(0, Math.round(numericCredits)),
+    // Cash stays in the harbor: whatever a packet declares, nothing is echoed back as money.
+    walletCredits: 0,
+    credits: 0,
     declaredCreditsUnverified: true,
     glowingShells: Math.max(
       0,
@@ -807,6 +825,8 @@ export class DuetBoardwalkEngine {
   private lastImportedFrom: string | null = null;
   private lastImportedHolder: string | null = null;
   private lastImportedDeclaredCredits: number | null = null;
+  // Nonces of stamped passports that already arrived here; a second arrival is a replay.
+  public readonly seenPassportNonces = new Set<string>();
   private lastImportedSkills: CrossWorldSkills | null = null;
   private lastImportedDoor: string | null = null;
   private lastImportedBack: string | null = null;
@@ -872,7 +892,7 @@ export class DuetBoardwalkEngine {
   public recordImportedPassport(packet: CommonwealthTravelPacket): void {
     this.lastImportedFrom = packet.originWorld;
     this.lastImportedHolder = packet.holderName ?? 'Visiting Resident';
-    this.lastImportedDeclaredCredits = packet.walletCredits;
+    this.lastImportedDeclaredCredits = 0;
     if (packet.skills) {
       this.lastImportedSkills = { ...packet.skills };
     }

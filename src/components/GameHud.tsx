@@ -714,13 +714,23 @@ export function GameHud({
             className="fixed bottom-[216px] left-4 z-10 pointer-events-auto w-[min(92vw,492px)] space-y-1.5"
             data-testid="pier-hud-board-container"
           >
-            {focus.board && <PierSplitFlapBoard
-              compact
-              rows={hud.transit.pierBoard}
-              formattedTime={hud.transit.formattedTime}
-              isLiveMode={hud.transit.syncMode === 'live_wall_mirror'}
-              onToggleClockMode={onToggleClockMode}
-            />}
+            {/* The radar minimap sits top-left (top 102px, about 150px tall with its label, from sm up).
+                The board grows upward from bottom-216px, so it is capped to stop 12px under the minimap
+                and scrolls inside instead of climbing over it. Below sm the minimap is hidden. */}
+            {focus.board && (
+              <div
+                className="sm:max-h-[max(0px,calc(100dvh-520px))] sm:overflow-y-auto rounded-xl"
+                data-testid="pier-hud-board-scroll"
+              >
+                <PierSplitFlapBoard
+                  compact
+                  rows={hud.transit.pierBoard}
+                  formattedTime={hud.transit.formattedTime}
+                  isLiveMode={hud.transit.syncMode === 'live_wall_mirror'}
+                  onToggleClockMode={onToggleClockMode}
+                />
+              </div>
+            )}
             <div className="flex justify-start gap-1.5">
               <button
                 type="button"

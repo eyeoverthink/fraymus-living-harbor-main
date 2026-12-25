@@ -2,6 +2,8 @@
 // Autonomous AI Cartoon You ("The Other You"), The Two Pis, and 14 First Street Vault.
 // Pure deterministic TypeScript (zero DOM/Three.js deps) for native Node 22 `node:test`.
 
+import { FIRST_STREET_STAGE, MINA_BOOTH } from '../shared/harborPlaces.ts';
+
 export const KEEP_RECEIPT_STORAGE_KEY = 'harborblock_keep_your_receipt_v1';
 
 export type ReceiptBeatId =
@@ -94,20 +96,20 @@ export interface KeepYourReceiptSnapshot {
 }
 
 export const DUSK_LANDMARKS = {
-  ferrySpawn: { x: 1.5, z: 18.8 },
-  minaSoupShop: { x: -6.4, z: 10.6 },
-  cartoonPiSpot: { x: -4.2, z: 13.4 },
-  realPiStart: { x: 4.2, z: 14.2 },
-  realPiConfrontSpot: { x: -2.6, z: 13.4 },
-  shop14FirstStreet: { x: -10.8, z: 4.4 },
+  ferrySpawn: { x: 0.2, z: 14.8 },
+  minaSoupShop: MINA_BOOTH,
+  cartoonPiSpot: { x: -6.2, z: 11.3 },
+  realPiStart: { x: -10.4, z: 12.2 },
+  realPiConfrontSpot: { x: -7.8, z: 11.4 },
+  shop14FirstStreet: FIRST_STREET_STAGE,
 } as const;
 
 const CARTOON_YOU_WAYPOINTS: ReadonlyArray<{ x: number; z: number; mode: CartoonAiMode; spotName: string; item: string; amount: number }> = [
-  { x: -7.2, z: 11.4, mode: 'forging_receipt', spotName: "Mina's Dusk Soup", item: 'Two Bowls of Clam Broth (No Spoon)', amount: 12 },
-  { x: -10.2, z: 5.8, mode: 'watching_14_first', spotName: '14 First Street', item: 'Hardware Brass Duplicate Key #14-B', amount: 14 },
-  { x: 2.2, z: 7.4, mode: 'planting_clue', spotName: 'First Street Payphone', item: 'Prepaid Coin Call to Your Own Number', amount: 3 },
+  { x: -3.9, z: 11.3, mode: 'forging_receipt', spotName: "Mina's Dusk Soup", item: 'Two Bowls of Clam Broth (No Spoon)', amount: 12 },
+  { x: 6.6, z: 11.3, mode: 'watching_14_first', spotName: '14 First Street', item: 'Hardware Brass Duplicate Key #14-B', amount: 14 },
+  { x: 9.7, z: 4.4, mode: 'planting_clue', spotName: 'First Street Payphone', item: 'Prepaid Coin Call to Your Own Number', amount: 3 },
   { x: -3.6, z: 15.6, mode: 'stalking_player', spotName: 'East Ferry Slip', item: 'Return Ferry Ticket (Stamped Yesterday)', amount: 4 },
-  { x: 6.4, z: 3.6, mode: 'forging_receipt', spotName: 'Harbor Stationery', item: 'Red String & 40 Thermal Paper Rolls', amount: 18 },
+  { x: 9.4, z: 10.9, mode: 'forging_receipt', spotName: 'Harbor Stationery', item: 'Red String & 40 Thermal Paper Rolls', amount: 18 },
 ];
 
 const AWAY_ANOMALIES: ReadonlyArray<{ shopName: string; item: string; amount: number; note: string; clue: string }> = [
@@ -197,7 +199,7 @@ export class KeepYourReceiptEngine {
   private activeDialogue: DialogueCard | null = null;
 
   // Autonomous AI Cartoon You state
-  private cartoonPos = { x: -10.2, z: 5.8 };
+  private cartoonPos = { x: 6.6, z: 11.3 };
   private cartoonYaw = 0;
   private cartoonMode: CartoonAiMode = 'watching_14_first';
   private cartoonWaypointIdx = 0;

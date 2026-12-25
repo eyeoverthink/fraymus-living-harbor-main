@@ -617,9 +617,9 @@ export function decodeTravelPacketHash(
                 ? walletNested.credits
                 : walletNested && typeof walletNested.balance === 'number'
                   ? walletNested.balance
-                  : null;
+                  : 0; // a pass that names no money at all brings none, which is what every pass may bring
 
-  if (numericCredits === null || !Number.isFinite(numericCredits) || numericCredits < 0 || numericCredits > 10_000_000) {
+  if (!Number.isFinite(numericCredits) || numericCredits < 0 || numericCredits > 10_000_000) {
     return null;
   }
 
@@ -1033,7 +1033,9 @@ export class DuetBoardwalkEngine {
       input.hour ??
       (minute !== undefined ? Math.floor((((minute % 1440) + 1440) % 1440) / 60) : undefined);
     const skills = input.skills ?? this.lastImportedSkills ?? undefined;
-    const extras = input.extras ?? this.lastImportedExtras ?? undefined;
+    // What another world put in the pass travels on beside this harbor's own extras, if it is small.
+    const carried = this.lastImportedExtras && (!input.extras || JSON.stringify(this.lastImportedExtras).length <= 400) ? this.lastImportedExtras : null;
+    const extras = carried || input.extras ? { ...carried, ...input.extras } : undefined;
     const trip = input.travelId ?? input.trip ?? newTravelId();
     if (!isCanonicalTripId(trip) || (input.trip !== undefined && input.trip !== trip)) {
       throw new TypeError('Passport trip must be a bounded canonical string tied to travelId.');

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildHarborProp } from './harborPropModels.ts';
 import type {
   BlockMaterial,
   BoatKind,
@@ -459,7 +460,6 @@ export function buildDioramaTerrain(textures: ProceduralTexturePack): DioramaEnv
   // 8. Distant Scenic Rocky Outcrops & Outer Islands (Natural Horizon Boundary)
   const outerIslets: Array<[number, number, number, number]> = [
     [54, -36, 9, 4.5],
-    [-58, -42, 12, 6.2],
     [-52, 46, 8, 3.6],
     [48, 42, 10, 4.0],
     [68, 4, 7, 3.2],
@@ -1513,32 +1513,9 @@ export function buildMarioPropModel(
       createContactShadow(1.65, textures),
     );
   } else if (prop.kind === 'question_block') {
-    // Maritime Mystery Crate (replaces ? block, same bonk-for-reward mechanics)
-    const mat = new THREE.MeshStandardMaterial({
-      color: prop.used ? 0x64748b : 0xffffff,
-      map: prop.used ? textures.woodMap : textures.questionBlockMap,
-      bumpMap: textures.woodBump,
-      bumpScale: 0.04,
-      emissive: prop.used ? new THREE.Color(0x000000) : new THREE.Color(0x0f766e),
-      emissiveIntensity: prop.used ? 0 : 0.18,
-      roughness: prop.used ? 0.9 : 0.62,
-      metalness: 0.12,
-    });
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.26, 1.26, 1.26), mat);
-    cube.position.y = 0.63;
-    cube.castShadow = true;
-    cube.receiveShadow = true;
-    group.add(cube);
-
-    // Raised wrought-iron corner trim straps so it reads unmistakably as a cargo crate
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.4 });
-    const topBand = new THREE.Mesh(new THREE.BoxGeometry(1.31, 0.11, 1.31), strapMat);
-    topBand.position.y = 1.2;
-    const botBand = new THREE.Mesh(new THREE.BoxGeometry(1.31, 0.11, 1.31), strapMat);
-    botBand.position.y = 0.06;
-    group.add(topBand, botBand);
-
-    group.userData.qMesh = cube;
+    const harborProp = buildHarborProp(prop.id, !!prop.used);
+    group.add(harborProp, createContactShadow(1.0, textures));
+    group.userData.harborProp = harborProp;
   } else {
     // Bouncy Jump Pad
     const base = new THREE.Mesh(

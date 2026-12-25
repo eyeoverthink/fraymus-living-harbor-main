@@ -21,6 +21,7 @@ import {
   type CityId,
 } from './multiCityWorld.ts';
 import { BOARDWALK_BOUNDS, isPointOnBoardwalkPier } from './duetMerger.ts';
+import { isOnFjordShore } from '../shared/fjordPlace.ts';
 
 export const SAVE_STORAGE_KEY = 'harborblock_city_save_v1';
 export const ISLAND_RADIUS = 30;
@@ -82,6 +83,7 @@ export function getTerrainZone(x: number, z: number): TerrainZone {
   const fsZone = classifySingleCityIsland(x - FROSTSPIRE_CENTER_X, z, 'west');
   if (fsZone !== 'water') return fsZone;
 
+  if (isOnFjordShore(x, z)) return 'city_lot';
   return 'water';
 }
 
@@ -360,7 +362,7 @@ export function createStarterWorld(): WorldSaveData {
 
   const cars: CarEntity[] = [
     // Harborblock Bay vehicles
-    { id: 'car-hero', x: 0, z: 14, heading: 0, speed: 0, color: '#ef4444', kind: 'coupe', isTraffic: false, laneSign: 1 },
+    { id: 'car-hero', x: -8.6, z: 14.6, heading: 0, speed: 0, color: '#ef4444', kind: 'coupe', isTraffic: false, laneSign: 1 },
     { id: 'car-taxi-1', x: 14, z: 0, heading: Math.PI / 2, speed: 5.4, color: '#facc15', kind: 'taxi', isTraffic: true, laneSign: 1 },
     { id: 'car-truck-1', x: -14, z: 2, heading: -Math.PI / 2, speed: 4.5, color: '#0284c7', kind: 'truck', isTraffic: true, laneSign: -1 },
     // Frostspire Crossing & Bridge Express vehicles
@@ -375,10 +377,10 @@ export function createStarterWorld(): WorldSaveData {
     // Inter-city warp pipe pair connecting Harborblock Plaza directly to Frostspire Crossing!
     { id: 'pipe-fs-1', kind: 'warp_pipe', x: FX - 10.5, y: groundHeightAt(FX - 10.5, 10.5), z: 10.5, pairIndex: 1 },
     { id: 'pipe-fs-2', kind: 'warp_pipe', x: FX + 10.5, y: groundHeightAt(FX + 10.5, -10.5), z: -10.5, pairIndex: 1 },
-    { id: 'qblk-1', kind: 'question_block', x: 0, y: 2.8, z: -4.2, used: false },
-    { id: 'qblk-2', kind: 'question_block', x: 2.2, y: 2.8, z: -4.2, used: false },
-    { id: 'qblk-fs-1', kind: 'question_block', x: FX, y: 2.8, z: -4.2, used: false },
-    { id: 'qblk-fs-2', kind: 'question_block', x: FX + 2.2, y: 2.8, z: -4.2, used: false },
+    { id: 'qblk-1', kind: 'question_block', x: 1.1, y: groundHeightAt(1.1, -4.2), z: -4.2, used: false },
+    { id: 'qblk-2', kind: 'question_block', x: 3.1, y: groundHeightAt(3.1, -4.2), z: -4.2, used: false },
+    { id: 'qblk-fs-1', kind: 'question_block', x: FX + 1.1, y: groundHeightAt(FX + 1.1, -4.2), z: -4.2, used: false },
+    { id: 'qblk-fs-2', kind: 'question_block', x: FX + 3.1, y: groundHeightAt(FX + 3.1, -4.2), z: -4.2, used: false },
     { id: 'jpad-1', kind: 'jump_pad', x: 4.5, y: groundHeightAt(4.5, 3.2), z: 3.2 },
     { id: 'jpad-fs-1', kind: 'jump_pad', x: FX - 4.5, y: groundHeightAt(FX - 4.5, 3.2), z: 3.2 },
   ];
@@ -412,7 +414,7 @@ export function createStarterCoins(): CoinEntity[] {
     [0, 1.35, 3.5],
     [2.5, 1.35, 3.5],
     [-2.5, 1.35, 3.5],
-    [0, 1.35, 8.5],
+    [0, 1.35, 12.6],
     [9.5, 1.35, 0],
     [-9.5, 1.35, 0],
     [17.5, 1.35, -8.5],

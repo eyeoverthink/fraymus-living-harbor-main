@@ -51,7 +51,7 @@ export function DesignWatchesPanel({
               <span>Design Watches &amp; Architecture Registry</span>
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Monitoring {watches.length} staged/promoted GLB &amp; Blender models · Total Polygon Budget: {totalTris.toLocaleString()} tris (Manifest Rev #{currentRevision}).
+              Monitoring {watches.length} models you brought in · Total Polygon Budget: {totalTris.toLocaleString()} tris (Manifest Rev #{currentRevision}).
             </p>
           </div>
           <button
@@ -86,7 +86,7 @@ export function DesignWatchesPanel({
         <div className="mt-4 space-y-2.5">
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-500">
-              No architectural assets currently populated under this watch filter. Drop a GLB or Blender model into the studio to initialize a design watch.
+              Nothing here yet. Bring in a .glb model and its real size, triangle count and checksum show here.
             </div>
           ) : (
             filtered.map((w) => (

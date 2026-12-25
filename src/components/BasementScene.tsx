@@ -9,20 +9,29 @@ import type { ShopType } from '../shared/firstStreet.ts';
 interface BasementSceneProps {
   onStamp: (shopType: ShopType, shopName: string, contribution: number) => { ok: boolean; error?: string };
   onClose: () => void;
+  /** The last beat happens on the street, in front of the lease sign. */
+  onGoUpstairs: () => void;
+  /** Already upstairs: only the shop choice is left. */
+  startUpstairs: boolean;
   /** The player's real credits: contributions they cannot cover are refused here and in the hook. */
   cash: number;
 }
 
 type Step = { kind: 'beat'; index: number } | { kind: 'choice' } | { kind: 'stamped' };
 
-export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
-  const [step, setStep] = useState<Step>({ kind: 'beat', index: 0 });
+export function BasementScene({ onStamp, onClose, onGoUpstairs, startUpstairs, cash }: BasementSceneProps) {
+  const [step, setStep] = useState<Step>({ kind: 'beat', index: startUpstairs ? BASEMENT_SCENE.length - 1 : 0 });
   const [shopType, setShopType] = useState<ShopType | null>(null);
   const [shopName, setShopName] = useState('');
   const [contribution, setContribution] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const card = SHOP_CHOICE.cards.find((c) => c.type === shopType) ?? null;
+
+  const nextBeat = (from: number) => {
+    if (from + 1 === BASEMENT_SCENE.length - 1) onGoUpstairs();
+    setStep({ kind: 'beat', index: from + 1 });
+  };
 
   const pickCard = (type: ShopType) => {
     const c = SHOP_CHOICE.cards.find((x) => x.type === type)!;
@@ -34,11 +43,11 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
   return (
     <div
       data-testid="kr-basement-scene"
-      className="pointer-events-auto w-full max-w-2xl bg-[#0a0d17]/95 backdrop-blur-md border border-rose-400/30 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3"
+      className="pointer-events-auto w-full max-w-2xl max-h-[calc(100dvh-8rem)] overflow-y-auto bg-[#0a0d17]/95 backdrop-blur-md border border-rose-400/30 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="text-[11px] font-mono-num font-bold tracking-wide text-rose-300">
-          {step.kind === 'beat' ? '14 FIRST STREET, BASEMENT' : SHOP_CHOICE.eyebrow}
+          {step.kind !== 'beat' ? SHOP_CHOICE.eyebrow : step.index < BASEMENT_SCENE.length - 1 ? '14 FIRST STREET, BASEMENT' : '14 FIRST STREET, UPSTAIRS'}
         </div>
         <button
           type="button"
@@ -74,7 +83,7 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
                     key={i}
                     type="button"
                     data-testid={`btn-kr-beat-choice-${i}`}
-                    onClick={() => (type ? pickCard(type as ShopType) : setStep({ kind: 'beat', index: step.index + 1 }))}
+                    onClick={() => (type ? pickCard(type as ShopType) : nextBeat(step.index))}
                     className="px-3.5 py-2 rounded-xl bg-[#131a2b] hover:bg-[#1c2640] border border-white/14 text-slate-100 text-xs font-semibold cursor-pointer"
                   >
                     {choice}

@@ -7,6 +7,7 @@ export type DesignWatchStatus = 'staged' | 'verified' | 'approved' | 'promoted' 
 
 export interface DesignWatchItem {
   id: string;
+  assetId?: string; // the staged model this watch follows, when there is one
   name: string;
   fileType: 'glb' | 'gltf' | 'blender' | 'json';
   slot: DesignWatchSlot;

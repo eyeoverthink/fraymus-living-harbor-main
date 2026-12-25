@@ -1,118 +1,77 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { GripHorizontal, Minimize2, Pin, PinOff } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, GripHorizontal } from 'lucide-react';
 
 interface DraggableBoxProps {
   id: string;
   title: string;
   defaultPosition?: { x: number; y: number };
-  dockedPosition?: string; // CSS classes or side
+  /** Start folded to its title bar, so on a phone the city shows first. */
+  startFolded?: boolean;
   children: React.ReactNode;
   className?: string;
   testId?: string;
 }
 
+/** A card that moves with a mouse, a finger or a pen, and folds to its title bar. */
 export function DraggableBox({
   id,
   title,
   defaultPosition = { x: 20, y: 80 },
+  startFolded = false,
   children,
   className = '',
   testId,
 }: DraggableBoxProps) {
   const [position, setPosition] = useState(defaultPosition);
-  const [isDocked, setIsDocked] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef<{ startX: number; startY: number; posX: number; posY: number }>({
-    startX: 0,
-    startY: 0,
-    posX: position.x,
-    posY: position.y,
-  });
+  const [folded, setFolded] = useState(startFolded);
+  const grab = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
-  useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!isDragging) return;
-      const dx = e.clientX - dragRef.current.startX;
-      const dy = e.clientY - dragRef.current.startY;
-      setPosition({
-        x: Math.max(10, Math.min(window.innerWidth - 100, dragRef.current.posX + dx)),
-        y: Math.max(10, Math.min(window.innerHeight - 100, dragRef.current.posY + dy)),
-      });
-    };
-
-    const onMouseUp = () => {
-      setIsDragging(false);
-    };
-
-    if (isDragging) {
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
-    }
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-  }, [isDragging]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (isDocked) return;
-    setIsDragging(true);
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      posX: position.x,
-      posY: position.y,
-    };
+  const move = (e: React.PointerEvent) => {
+    const g = grab.current;
+    if (!g) return;
+    setPosition({
+      x: Math.max(8, Math.min(window.innerWidth - 100, g.left + e.clientX - g.x)),
+      y: Math.max(8, Math.min(window.innerHeight - 60, g.top + e.clientY - g.y)),
+    });
   };
-
-  if (isDocked) {
-    return (
-      <div
-        data-testid={testId ? `${testId}-docked` : undefined}
-        className={`pointer-events-auto bg-[#0a0d17]/94 backdrop-blur-md border border-white/16 rounded-2xl p-3 shadow-xl ${className}`}
-      >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-          <span className="font-display text-xs font-bold text-white">{title}</span>
-          <button
-            type="button"
-            onClick={() => setIsDocked(false)}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-            title="Undock / Float box"
-          >
-            <PinOff className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div className="mt-2">{children}</div>
-      </div>
-    );
-  }
+  const drop = () => {
+    grab.current = null;
+  };
 
   return (
     <div
+      id={id}
       data-testid={testId}
-      style={{ left: `${position.x}px`, top: `${position.y}px` }}
-      className={`fixed z-30 pointer-events-auto w-[360px] max-w-[calc(100vw-2rem)] bg-[#0a0d17]/96 backdrop-blur-md border border-white/20 rounded-2xl shadow-2xl overflow-hidden ${className}`}
+      style={{ left: `${position.x}px`, top: `${position.y}px`, maxHeight: `calc(100dvh - ${position.y + 12}px)` }}
+      className={`fixed z-30 pointer-events-auto flex flex-col w-[360px] max-w-[calc(100vw-2rem)] bg-[#0a0d17]/96 backdrop-blur-md border border-white/20 rounded-2xl shadow-2xl overflow-hidden ${className}`}
     >
       <div
-        onMouseDown={handleMouseDown}
-        className="flex items-center justify-between px-3.5 py-2.5 bg-white/5 border-b border-white/10 cursor-grab active:cursor-grabbing select-none"
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          grab.current = { x: e.clientX, y: e.clientY, left: position.x, top: position.y };
+        }}
+        onPointerMove={move}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+        className="flex shrink-0 items-center justify-between px-3.5 py-2.5 bg-white/5 border-b border-white/10 cursor-grab active:cursor-grabbing select-none touch-none"
       >
         <div className="flex items-center gap-2 text-xs font-display font-bold text-white">
           <GripHorizontal className="w-4 h-4 text-slate-400" />
           <span>{title}</span>
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setIsDocked(true)}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-            title="Dock box to side"
-          >
-            <Pin className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid={testId ? `${testId}-fold` : undefined}
+          aria-expanded={!folded}
+          aria-label={folded ? `Open ${title}` : `Fold ${title}`}
+          onClick={() => setFolded((f) => !f)}
+          className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+        >
+          {folded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+        </button>
       </div>
-      <div className="p-3.5 max-h-[70vh] overflow-y-auto">{children}</div>
+      {!folded && <div className="p-3.5 min-h-0 overflow-y-auto">{children}</div>}
     </div>
   );
 }

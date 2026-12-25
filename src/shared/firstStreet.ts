@@ -122,7 +122,8 @@ const STAGE_CAPTION: Partial<Record<Stage, string>> = {
 export function tickFirstStreet(
   input: FirstStreetState,
   toMinute: number,
-  seed: string
+  seed: string,
+  holdAt?: Stage // building waits at this stage, however long the wait
 ): { state: FirstStreetState; events: HarborEvent[] } {
   let state: FirstStreetState = { ...input, contributors: { ...input.contributors } };
   const events: HarborEvent[] = [];
@@ -137,7 +138,7 @@ export function tickFirstStreet(
     // Stage timers can complete inside the step.
     const need = STAGE_MINUTES[state.stage];
     const nextStage = NEXT_STAGE[state.stage];
-    if (need && nextStage && stepEnd - state.stageStartedMinute >= need) {
+    if (need && nextStage && state.stage !== holdAt && stepEnd - state.stageStartedMinute >= need) {
       const doneMinute = state.stageStartedMinute + need;
       state = { ...state, stage: nextStage, stageStartedMinute: doneMinute };
       events.push(ev(doneMinute, "citizens", "Neighbors", "built-stage",
@@ -175,6 +176,19 @@ export function tickFirstStreet(
   }
   state.lastTickMinute = toMinute;
   return { state, events };
+}
+
+/** You are back, and a building stage is overdue: it finishes in front of you and the next one starts now.
+ *  Without this the scaffold, the sign and the opening would all go by in the first few seconds. */
+export function finishStageOnArrival(input: FirstStreetState, nowMinute: number): { state: FirstStreetState; events: HarborEvent[] } {
+  const need = STAGE_MINUTES[input.stage];
+  const nextStage = NEXT_STAGE[input.stage];
+  if (!need || !nextStage || nowMinute - input.stageStartedMinute < need) return { state: input, events: [] };
+  return {
+    state: { ...input, stage: nextStage, stageStartedMinute: nowMinute },
+    events: [ev(nowMinute, "citizens", "Neighbors", "built-stage",
+      (STAGE_CAPTION[nextStage] ?? "14 First Street changed.") + " " + input.shopName + ".", 0, 5)],
+  };
 }
 
 export function stageVisual(state: FirstStreetState) {

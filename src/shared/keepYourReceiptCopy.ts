@@ -141,6 +141,7 @@ export const FERRY_DESK_DROP = {
     unreadable: "The desk could not read that one. Try another photo.",
   },
   stamped: "Stamped. Your photo has an address now.",
+  see: "See it on the shore",
 };
 
 

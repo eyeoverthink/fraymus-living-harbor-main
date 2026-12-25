@@ -309,7 +309,7 @@ export function RadarMinimap({
 
   return (
     <div
-      className="fixed top-[102px] left-3 sm:left-4 z-10 pointer-events-none hidden sm:flex flex-col items-center gap-1"
+      className="fixed top-[102px] left-3 sm:left-4 z-10 pointer-events-none hidden sm:flex [@media(max-height:560px)]:hidden flex-col items-center gap-1"
       data-testid="radar-minimap"
     >
       <div className="pointer-events-none rounded-full bg-[#0e1522]/90 p-1 shadow-xl border border-white/14">

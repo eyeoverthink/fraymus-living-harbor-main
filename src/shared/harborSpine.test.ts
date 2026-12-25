@@ -129,9 +129,27 @@ describe("bridge: Keep Your Receipt beats, phone texts, live transit", () => {
     assert.equal(none.length, 0);
     const live = liveTransitEvents({
       ferries: [{ id: "f", label: "Dusk Ferry", docked: false, originName: "Pier 1", destinationName: "the fjord" }],
-      activeRide: { id: "r", serviceName: "Harbor Cab", destinationName: "First Street", carX: -10.5, carZ: 6, phase: "riding" },
+      activeRide: { id: "r", serviceName: "Harbor Cab", destinationName: "First Street", carX: 2, carZ: 13.6, phase: "riding" },
     }, 100);
     assert.deepEqual(live.map((e) => e.actorId), ["ferry", "cab"]);
     assert.equal(live[1].placeId, "14-first");
   });
+});
+
+test("sleeping night by night always shows the scaffold before the shop opens", () => {
+  for (const start of [10, 300, 700, 1100, 1430]) {
+    let s = freshFirstStreetSave(start, "sleeper");
+    s = { ...s, lastSeenMinute: start, firstStreet: { ...s.firstStreet, stage: "pooling", pooled: 30 } };
+    const stages: string[] = [];
+    for (let night = 0; night < 7; night++) {
+      const slept = sleepToTomorrow(s, s.lastSeenMinute!);
+      s = returnPass(slept.save, slept.nowMinute).save;
+      // The minutes right after waking change nothing: the stage stays long enough to be looked at.
+      const after = returnPass(s, slept.nowMinute + 5).save;
+      assert.equal(after.firstStreet.stage, s.firstStreet.stage);
+      stages.push(s.firstStreet.stage);
+    }
+    assert.ok(stages.includes("framed"), stages.join());
+    assert.equal(stages.at(-1), "open", stages.join());
+  }
 });

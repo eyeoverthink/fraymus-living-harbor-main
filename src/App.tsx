@@ -92,7 +92,7 @@ const INITIAL_HUD: HudSnapshot = {
   districtBannerVisible: false,
   clockHours: 17.75,
   radarPlayerX: 0,
-  radarPlayerZ: 6.2,
+  radarPlayerZ: 3.6,
   radarYaw: Math.PI,
   radarBlips: [],
   lastFeedback: 'Ready — type a weather or landscape idea below, or click to build.',
@@ -204,6 +204,10 @@ export default function App() {
   workstationOpenRef.current = workstationOpen;
   const personaLifeOpenRef = useRef(personaLifeOpen);
   personaLifeOpenRef.current = personaLifeOpen;
+  const ferryDeskOpenRef = useRef(ferryDesk.open);
+  ferryDeskOpenRef.current = ferryDesk.open;
+  // Enter or Space on the title: on CH 00 that is stepping off the ferry, on every other channel walking in.
+  const enterRef = useRef(() => {});
 
   // Mount Three.js WebGL engine exactly once in an isolated ref container
   useEffect(() => {
@@ -261,9 +265,8 @@ export default function App() {
       if (phaseRef.current === 'title' && !inInput) {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
-          engineRef.current?.startActOne();
-          setPlayMode('roam');
-          setPhase('playing');
+          if (ferryDeskOpenRef.current) return;
+          enterRef.current();
         }
         return;
       }
@@ -404,6 +407,8 @@ export default function App() {
     setPhase('playing');
   };
 
+  enterRef.current = () => (hud.homeTv.channel === 0 ? handleStepOffFerry() : handleStart());
+
   const handleLoadAndStart = () => {
     engineRef.current?.loadWorldFromStorage();
     engineRef.current?.startActOne();
@@ -469,19 +474,19 @@ export default function App() {
     tripoFix: boolean,
     expectedSha256?: string,
   ) => {
-    if (!engineRef.current) return;
-    await engineRef.current.importGlbFile(file, slot, tripoFix, expectedSha256);
+    return engineRef.current?.importGlbFile(file, slot, tripoFix, expectedSha256);
   };
 
   const handleCanvasDrop = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' && phase !== 'title') return;
     const file = e.dataTransfer.files?.[0];
-    // A photo dropped on the city goes to the Ferry Desk; it is read there and never kept.
+    // A photo dropped on the city or the live channel goes to the Ferry Desk; it is read there and never kept.
     if (file && file.type.startsWith('image/')) {
       setFerryDesk({ open: true, file });
       return;
     }
+    if (phase !== 'playing') return;
     if (file && /\.json$/i.test(file.name)) {
       setDropError(null);
       void handleImportGlb(file, 'prop', false).catch((err) => {
@@ -539,6 +544,7 @@ export default function App() {
           onContributeMutualAid={(slug) => engineRef.current?.contributePersonaMutualAid(slug)}
           onToggleTvAudio={() => engineRef.current?.toggleHomeTvAudio()}
           ch00={{ ...spine.ch00, onStepOff: handleStepOffFerry }}
+          onOpenFerryDesk={() => setFerryDesk({ open: true, file: null })}
         />
       )}
 
@@ -992,6 +998,15 @@ export default function App() {
           readPhoto={spine.readPhoto}
           stampBlueprint={spine.stampBlueprint}
           onClose={() => setFerryDesk({ open: false, file: null })}
+          onSee={() => {
+            setFerryDesk({ open: false, file: null });
+            if (phase === 'title') engineRef.current?.setHomeTvChannel(8);
+            else {
+              // Walking around: step onto the shore in front of the newest outpost.
+              engineRef.current?.focusCamera('ch08-fjord', 'outpost', true);
+              handleModeChange('roam');
+            }
+          }}
         />
       )}
     </main>

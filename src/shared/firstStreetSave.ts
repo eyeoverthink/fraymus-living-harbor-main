@@ -2,6 +2,7 @@
 // The city save is rebuilt by the engine's serializer (it keeps only world fields), so this rides
 // its own key, written on every change and on pagehide. Photos are never saved: only blueprints.
 import { chronosAbsoluteMinute } from './eventLedger.ts';
+import { tidyOutpost, type FjordOutpost } from './fjordPlace.ts';
 import { SHOP_TYPES, initialFirstStreet, type FirstStreetState, type ShopType, type Stage } from './firstStreet.ts';
 
 export const FIRST_STREET_SAVE_KEY = 'harborblock_first_street_v1';
@@ -12,6 +13,7 @@ export type SavedBlueprint = {
   channel: string;
   palette: { sky: string; water: string; land: string; cabin: string };
   receiptLines: string[];
+  outpost?: FjordOutpost; // what stands on the CH 08 shore; stamps from before the fjord have none
 };
 
 export type FirstStreetSave = {
@@ -88,7 +90,9 @@ export function readFirstStreetSave(raw: string | null, nowMinute: number, subje
       firstStreet: tidyFirstStreet(p.firstStreet, nowMinute),
       openThingShop: isShop(p.openThingShop) ? p.openThingShop : null,
       blueprints: Array.isArray(p.blueprints)
-        ? (p.blueprints as SavedBlueprint[]).filter((b) => b && typeof b.id === 'string' && typeof b.name === 'string').slice(-12)
+        ? (p.blueprints as SavedBlueprint[]).filter((b) => b && typeof b.id === 'string' && typeof b.name === 'string')
+            .slice(-12)
+            .map((b) => ({ ...b, outpost: tidyOutpost(b.outpost) }))
         : [],
     };
   } catch {

@@ -3,6 +3,7 @@
 // No React, no engine. App.tsx owns the timers and hands results to DioramaEngine's three hooks.
 import { makeEvent, minuteOfDay, type HarborEvent, type HarborEventInput } from './eventLedger.ts';
 import { markPlayerSeen, tickFirstStreet, type FirstStreetState } from './firstStreet.ts';
+import { oneLine } from './director.ts';
 import { CH00_CAPTIONS } from './keepYourReceiptCopy.ts';
 import { runReturnCatchup, type ReturnResult } from './returnReceipt.ts';
 import type { FirstStreetSave } from './firstStreetSave.ts';
@@ -90,11 +91,6 @@ export const KR_BEAT_EVENTS: Record<string, { placeId: string; placeName: string
 const PHONE_TEXTS_PER_FRIEND = 3;
 const HARBOR_TEXT_PREFIX = 'm-harbor-'; // texts the spine itself sent; never fed back into the ledger
 
-function clip(text: string, max = 80): string {
-  const t = text.replace(/\s+/g, ' ').trim();
-  return t.length > max ? t.slice(0, max - 1) + '…' : t;
-}
-
 function labelToMinute(label: string): number {
   const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(label);
   if (!m) return 0;
@@ -177,7 +173,7 @@ export function bridgeEvents(src: BridgeSources, nowMinute: number, seenAt: Map<
       if (!seenAt.has(seenKey)) seenAt.set(seenKey, nowMinute);
       out.push({
         minute: seenAt.get(seenKey)!, actorId: f.id, actorName: f.shortName, verb: 'texted',
-        placeId: 'plaza', placeName: 'Central Plaza', caption: `${f.shortName} texted you: "${clip(m.text)}"`,
+        placeId: 'plaza', placeName: 'Central Plaza', caption: `${f.shortName} texted you: "${oneLine(m.text, 80)}"`,
         priority: 1.5, motion: 0.2, tags: ['text'], evidence: m.id,
       });
     }

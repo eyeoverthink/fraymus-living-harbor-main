@@ -714,17 +714,15 @@ export function GameHud({
         !hud.campaign.inUnderGrid &&
         !hud.cinematicMode && (
           <div
-            className="fixed bottom-[216px] left-4 z-10 pointer-events-auto w-[min(92vw,492px)] flex flex-col gap-1.5 sm:max-h-[max(0px,calc(100dvh-481px))]"
+            className="fixed bottom-[216px] left-4 z-10 pointer-events-auto w-[min(92vw,492px)] flex flex-col gap-1.5 max-h-[calc(100dvh-330px)]"
             data-testid="pier-hud-board-container"
           >
-            {/* The radar minimap sits top-left (top 102px, about 150px tall with its label, from sm up).
-                The whole container grows upward from bottom-216px and is capped to stop 12px under the
-                minimap (216 + 253 + 12 = 481). The button row never shrinks and may wrap; the board takes
-                what is left and scrolls inside, so a wrapped row can't push it over the minimap.
-                Below sm the minimap is hidden. */}
+            {/* The board and the radar share the left edge, so only one of them shows: while the board is
+                open the radar steps aside, and closing the board brings it back. The board grows upward from
+                bottom-216px and stops 114px from the top, under the city readout (216 + 114 = 330). */}
             {focus.board && (
               <div
-                className="min-h-0 shrink sm:overflow-y-auto rounded-xl"
+                className="min-h-0 shrink overflow-y-auto rounded-xl"
                 data-testid="pier-hud-board-scroll"
               >
                 <PierSplitFlapBoard
@@ -973,7 +971,7 @@ export function GameHud({
       )}
 
       {/* Circular GTA-Style Radar Minimap (hidden underground inside The Under-Grid) */}
-      {!hud.cinematicMode && !hud.campaign.inUnderGrid && (
+      {!hud.cinematicMode && !hud.campaign.inUnderGrid && !(focus.board && hud.nearFerryPier) && (
         <RadarMinimap
           playerX={hud.radarPlayerX}
           playerZ={hud.radarPlayerZ}
@@ -1830,7 +1828,7 @@ export function GameHud({
 
           {playMode === 'demolish' && (
             <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-xs text-rose-200 bg-[#070c16]/85 rounded-lg px-3 py-1.5">
-              <span>Click any placed block, tree, shop, lighthouse, boat, mystery crate, or harbor tunnel to demolish it.</span>
+              <span>Click any placed block, tree, shop, lighthouse, boat, harbor gear, or harbor tunnel to demolish it.</span>
               <button
                 type="button"
                 onClick={() => onModeChange('build')}

@@ -1,7 +1,7 @@
 
 // Return receipt: deterministic offline catch up, capped, human copy.
 import { hashChain, makeEvent, minuteOfDay, seededRng, type HarborEvent } from "./eventLedger.ts";
-import { applyOfflineDouble, tickFirstStreet, type FirstStreetState } from "./firstStreet.ts";
+import { applyOfflineDouble, finishStageOnArrival, tickFirstStreet, type FirstStreetState } from "./firstStreet.ts";
 import { RETURN_RECEIPTS } from "./keepYourReceiptCopy.ts";
 
 const MYSTERY = [
@@ -54,12 +54,18 @@ export function runReturnCatchup(input: {
   const effectiveNow = input.lastSeenMinute + elapsed;
   const rng = seededRng(input.subject + "|" + input.lastSeenMinute + "|" + effectiveNow);
 
-  const ticked = tickFirstStreet(input.firstStreet, effectiveNow, input.subject);
-  const doubled = applyOfflineDouble(ticked.state, {
+  // After a night away the scaffold is still up, so nobody misses it. After longer the building has moved on.
+  const beforeScaffold = ["vacant", "pooling", "leased"].includes(input.firstStreet.stage);
+  const holdAt = beforeScaffold && elapsed <= 2 * 1440 ? "framed" : undefined;
+  const ticked = tickFirstStreet(input.firstStreet, effectiveNow, input.subject, holdAt);
+  const arrived = holdAt === ticked.state.stage
+    ? { state: { ...ticked.state, stageStartedMinute: effectiveNow }, events: [] }
+    : finishStageOnArrival(ticked.state, effectiveNow);
+  const doubled = applyOfflineDouble(arrived.state, {
     lastSeenMinute: input.lastSeenMinute, nowMinute: effectiveNow, seed: input.subject,
   });
   const firstStreet = doubled.state;
-  const events: HarborEvent[] = [...ticked.events, ...doubled.events];
+  const events: HarborEvent[] = [...ticked.events, ...arrived.events, ...doubled.events];
 
   if (elapsed >= 30) {
     const mystery = MYSTERY[Math.floor(rng() * MYSTERY.length)];
@@ -100,7 +106,8 @@ export function runReturnCatchup(input: {
     : [
         "HARBORBLOCK CITY",
         "WHILE YOU WERE GONE",
-        ...events.slice(-5).map((e) => e.caption),
+        // The same thing told twice reads like a printer fault, so each line appears once.
+        ...new Set([...events.map((e) => e.caption).filter((c) => c !== physicalChange)].slice(-5)),
         physicalChange,
         "MONEY MOVED " + money + " CREDITS",
         "CASH STAYS IN THE HARBOR",

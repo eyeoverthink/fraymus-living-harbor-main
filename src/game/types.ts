@@ -419,5 +419,5 @@ export const BUILD_TOOLS: BuildToolSpec[] = [
   { id: 'citizen', label: 'Citizen', category: 'life', cost: 25, shortcut: 'C', hint: 'Spawn autonomous resident' },
   { id: 'car', label: 'Car', category: 'life', cost: 80, shortcut: 'K', hint: 'Drivable city vehicle' },
   { id: 'warp_pipe', label: 'Harbor Tunnel', category: 'arcade', cost: 50, shortcut: 'W', hint: 'Coastal tunnel teleports across cities' },
-  { id: 'question_block', label: 'Mystery Crate', category: 'arcade', cost: 30, shortcut: 'Q', hint: 'Jump underneath for glowing shells' },
+  { id: 'question_block', label: 'Harbor Gear', category: 'arcade', cost: 30, shortcut: 'Q', hint: 'Crab pots or a brass lantern. Walk up to open it' },
 ];

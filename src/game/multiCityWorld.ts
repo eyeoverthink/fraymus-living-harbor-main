@@ -9,6 +9,7 @@ import {
   computeArrivalPose,
   type StreetLandmark,
 } from './firstStreetCore.ts';
+import { FJORD } from '../shared/fjordPlace.ts';
 import type { SeasonType, TimeOfDay, WeatherType } from './types.ts';
 
 export type WorldArrivalPose = ReturnType<typeof computeArrivalPose>;
@@ -289,20 +290,20 @@ export const WORLD_LANDMARKS: readonly WorldLandmark[] = [
     name: 'Nordic Fjord Screen-Saver Sanctuary',
     subtitle: 'Lofoten Red Cabins, Glassy Water & Snow-Capped Mountain Backdrops',
     category: 'harbor',
-    x: -18.5,
-    z: -16.5,
+    x: FJORD.x,
+    z: FJORD.z + 1,
     w: 8.0,
     d: 8.0,
-    frontYaw: 0.5,
+    frontYaw: 0,
     arriveDist: 6.0,
     cityScope: 'harborblock',
     customCamera: {
-      camX: -18.5,
-      camY: 14.2,
-      camZ: -5.0,
-      lookX: -18.5,
-      lookY: 2.5,
-      lookZ: -16.5,
+      camX: FJORD.x + 3,
+      camY: 6,
+      camZ: FJORD.z + 19,
+      lookX: FJORD.x,
+      lookY: 3,
+      lookZ: FJORD.z,
     },
   },
   {

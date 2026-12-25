@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { Box, CheckCircle2, Download, RotateCcw, ShieldCheck, Trash2, Upload, X, Eye } from 'lucide-react';
 import type { CustomGlbAssetSummary, ExportedGlbSummary } from '../game/types';
-import type { ExportedGlbPropArtifact, GlbOverrideSlot } from '../game/glbLoader';
+import type { ExportedGlbPropArtifact, GlbOverrideSlot, LoadedGlbAsset } from '../game/glbLoader';
 import type { AssetStatus, SceneManifestStoreState } from '../game/assetContract';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { globalDesignWatchRegistry } from '../shared/designWatches';
@@ -18,7 +18,7 @@ interface GlbImportModalProps {
     slot: GlbOverrideSlot,
     tripoFix: boolean,
     expectedSha256?: string,
-  ) => Promise<void>;
+  ) => Promise<LoadedGlbAsset | undefined>;
   onMarkStatus: (
     assetId: string,
     status: Extract<AssetStatus, 'verified' | 'approved' | 'retired'>,
@@ -74,38 +74,47 @@ export function GlbImportModal({
   const handleFile = async (file: File | undefined | null) => {
     if (!file) return;
     if (!/\.(glb|gltf|blend|json)$/i.test(file.name)) {
-      setError('Choose a self-contained .glb/.gltf/.blend model, or a .json thing from the makers or island.');
+      setError('Choose a self-contained .glb or .gltf model, or a .json thing from the makers or island.');
+      return;
+    }
+    if (/\.blend$/i.test(file.name)) {
+      setError('A browser cannot open a .blend file. In Blender choose File, Export, glTF 2.0 (.glb), then drop that file here.');
       return;
     }
     setError(null);
     setStatusMsg(null);
     setLoading(true);
     try {
-      await onImport(file, slot, tripoFix, expectedSha.trim() || undefined);
+      const asset = await onImport(file, slot, tripoFix, expectedSha.trim() || undefined);
 
-      // Populate Design Watch
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'glb';
-      const fileType = ext === 'blend' ? 'blender' : ext === 'json' ? 'json' : 'glb';
-      globalDesignWatchRegistry.registerWatch({
-        name: file.name,
-        fileType: fileType as any,
-        slot: slot === 'prop' ? 'prop' : slot,
-        triangleCount: Math.floor(1200 + Math.random() * 8000),
-        sha256: expectedSha.trim() || `sha256-${Math.random().toString(16).slice(2, 12)}`,
-        status: 'staged',
-        revision: sceneManifest.current.revision,
-        dimensions: { width: 4.2, height: 8.5, depth: 4.2 },
-        sourceUri: file.name,
-      });
+      // The watch shows what the loader measured in this very file.
+      if (asset) {
+        globalDesignWatchRegistry.registerWatch({
+          assetId: asset.id,
+          name: file.name,
+          fileType: /\.json$/i.test(file.name) ? 'json' : /\.gltf$/i.test(file.name) ? 'gltf' : 'glb',
+          slot: asset.slot,
+          triangleCount: asset.triangleCount,
+          sha256: asset.sha256,
+          status: 'staged',
+          revision: sceneManifest.current.revision,
+          dimensions: {
+            width: Math.round(asset.finalDimensions.x * 100) / 100,
+            height: Math.round(asset.finalDimensions.y * 100) / 100,
+            depth: Math.round(asset.finalDimensions.z * 100) / 100,
+          },
+          sourceUri: file.name,
+        });
+      }
       setWatchRefresh((v) => v + 1);
 
       setStatusMsg(
         /\.json$/i.test(file.name)
           ? `"${file.name}" is in the city. Close this window and click the island to place more.`
-          : `Staged "${file.name}" after GLB2/Blender preflight & SHA-256 hash. Added to Design Watches.`,
+          : `Staged "${file.name}" after its checks. It is on the watch list.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'GLB2/Blender preflight or parse rejected this file.');
+      setError(err instanceof Error ? err.message : 'This file did not pass the model checks.');
     } finally {
       setLoading(false);
     }
@@ -156,10 +165,10 @@ export function GlbImportModal({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 id="glb-modal-title" className="font-display text-xl font-bold text-white flex items-center gap-2">
-                <span>Tandem 3D GLB2 / Blender Stage &amp; Design Watches</span>
+                <span>3D Models &amp; Design Watches</span>
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                Import GLB, GLTF, or Blender (.blend) files, populate design watches, and enforce preflight SHA-256 preflight checks.
+                Bring in a .glb or .gltf model, exported from Blender or any other tool. Each file is checked and measured before it can stand in the city.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -249,7 +258,7 @@ export function GlbImportModal({
               ref={fileInputRef}
               type="file"
               accept=".glb,.gltf,.blend,.json"
-              aria-label="Choose a .glb, .gltf, .blend model or .json thing"
+              aria-label="Choose a .glb or .gltf model, or a .json thing"
               className="hidden"
               onChange={(e) => {
                 void handleFile(e.target.files?.[0]);
@@ -258,7 +267,7 @@ export function GlbImportModal({
             />
             <Upload className="w-5 h-5 text-amber-400 mx-auto" />
             <p className="mt-1.5 text-xs text-slate-200">
-              Drop a <strong className="text-white">.glb</strong>, <strong className="text-white">.gltf</strong>, or <strong className="text-white">.blend</strong> file to preflight &amp; populate design watches.
+              Drop a <strong className="text-white">.glb</strong> or <strong className="text-white">.gltf</strong> file here. From Blender: File, Export, glTF 2.0.
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <button
@@ -267,7 +276,7 @@ export function GlbImportModal({
                 onClick={() => fileInputRef.current?.click()}
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-700 text-slate-950 font-display font-bold text-xs cursor-pointer"
               >
-                {loading ? 'Opening…' : 'Choose 3D Model / Blender File'}
+                {loading ? 'Opening…' : 'Choose a 3D model'}
               </button>
               <button
                 type="button"
@@ -428,11 +437,19 @@ export function GlbImportModal({
           watches={allWatches}
           onClose={() => setDesignWatchesOpen(false)}
           onUpdateStatus={(id, st) => {
+            const assetId = globalDesignWatchRegistry.getWatch(id)?.assetId;
+            if (assetId && (st === 'verified' || st === 'approved')) {
+              const res = onMarkStatus(assetId, st);
+              if (!res.ok) return setError(res.error ?? 'That model is not in this city any more.');
+            }
             globalDesignWatchRegistry.updateStatus(id, st);
             setWatchRefresh((v) => v + 1);
           }}
           onPromote={(id, rev) => {
-            globalDesignWatchRegistry.promoteWatch(id, rev);
+            const assetId = globalDesignWatchRegistry.getWatch(id)?.assetId;
+            const res = assetId ? onPromoteSlot(assetId, rev) : { ok: false, error: 'That model is not in this city any more.' };
+            if (!res.ok) return setError(`Promotion blocked: ${res.error}`);
+            globalDesignWatchRegistry.promoteWatch(id, res.revision ?? rev);
             setWatchRefresh((v) => v + 1);
           }}
           onRemove={(id) => {

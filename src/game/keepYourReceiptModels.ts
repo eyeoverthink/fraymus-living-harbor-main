@@ -14,6 +14,10 @@ export const FOURTEEN_FIRST_BASEMENT_COORDS = {
 
 export interface KeepYourReceiptModelsHandle {
   overworldGroup: THREE.Group;
+  /** Mina's booth and the empty 14 First storefront. They stand in the city at every hour, not only at dusk. */
+  streetGroup: THREE.Group;
+  /** The empty storefront alone: hidden once the open shop stands on the lot. */
+  shop14Group: THREE.Group;
   basementGroup: THREE.Group;
   cartoonYouGroup: THREE.Group;
   cartoonPiGroup: THREE.Group;
@@ -410,8 +414,9 @@ export function buildKeepYourReceiptModels(
 
   const overworldGroup = new THREE.Group();
   overworldGroup.visible = false;
+  const streetGroup = new THREE.Group();
 
-  // 1. Mina's Dusk Soup Shop at (-6.4, 10.6)
+  // 1. Mina's Dusk Soup Shop (MINA_BOOTH in harborPlaces.ts)
   const soupShop = new THREE.Group();
   const mx = DUSK_LANDMARKS.minaSoupShop.x;
   const mz = DUSK_LANDMARKS.minaSoupShop.z;
@@ -451,9 +456,9 @@ export function buildKeepYourReceiptModels(
   const soupSign = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.95, 0.14), soupSignMat);
   soupSign.position.set(0, 3.05, 1.35);
   soupShop.add(soupSign);
-  overworldGroup.add(soupShop);
+  streetGroup.add(soupShop);
 
-  // 2. 14 First Street Empty Storefront at (-10.8, 4.4)
+  // 2. 14 First Street, the empty storefront next door (FIRST_STREET_STAGE in harborPlaces.ts)
   const shop14 = new THREE.Group();
   const s14x = DUSK_LANDMARKS.shop14FirstStreet.x;
   const s14z = DUSK_LANDMARKS.shop14FirstStreet.z;
@@ -490,7 +495,8 @@ export function buildKeepYourReceiptModels(
   keyholeRingMesh.rotation.x = -Math.PI / 2;
   keyholeRingMesh.position.set(0, 0.06, 2.25);
   shop14.add(keyholeRingMesh);
-  overworldGroup.add(shop14);
+  keyholeRingMesh.visible = false; // the key only means something in the dusk story
+  streetGroup.add(shop14);
 
   // 3. Cel-Shaded Cartoon You, Cartoon Pi, and Real Pi
   const cartoonYouGroup = buildCartoonDoubleModel('cartoon_you', gradientMap, disposables);
@@ -591,6 +597,8 @@ export function buildKeepYourReceiptModels(
 
   return {
     overworldGroup,
+    streetGroup,
+    shop14Group: shop14,
     basementGroup,
     cartoonYouGroup,
     cartoonPiGroup,

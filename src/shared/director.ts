@@ -23,12 +23,24 @@ export const SCENIC_FALLBACKS: ShotCandidate[] = [
   { placeId: "14-first", placeName: "14 First Street", actorId: "storefront", caption: "14 First Street is waiting for its next life.", priority: 1.2, motion: 0.1, amount: 0, scenic: true, eventId: "" },
 ];
 
+export const CAPTION_MAX = 72;
+
+/** One line of plain words. A long one ends at a whole word with an ellipsis, never in the middle of a name. */
+export function oneLine(text: string, max = CAPTION_MAX): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const atWord = cut.lastIndexOf(" ") > max * 0.5 ? cut.slice(0, cut.lastIndexOf(" ")) : cut;
+  const open = (atWord.match(/"/g) ?? []).length % 2 === 1;
+  return atWord.replace(/[\s,;:.!?(-]+$/, "") + (open ? '…"' : "…");
+}
+
 export function candidateFromEvent(ev: HarborEvent): ShotCandidate {
   return {
     placeId: ev.placeId,
     placeName: ev.placeName,
     actorId: ev.actorId,
-    caption: ev.caption.replace(/\s+/g, " ").slice(0, 72),
+    caption: oneLine(ev.caption),
     priority: ev.priority,
     motion: ev.motion,
     amount: ev.amount,

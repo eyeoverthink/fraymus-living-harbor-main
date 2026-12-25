@@ -28,6 +28,7 @@ import {
   type FirstStreetSave,
 } from '../shared/firstStreetSave.ts';
 import { bridgeEvents, liveFirstStreetEvents, liveTransitEvents, returnPass, seedSeenFromLedger, sleepToTomorrow } from '../shared/harborSpine.ts';
+import { nextLot, outpostFromBlueprint } from '../shared/fjordPlace.ts';
 import { FIRST_STREET_THING_PLACE, ferryDeskKioskPlace, harborPlace, markSpinePlaced } from '../shared/harborPlaces.ts';
 import { CH00_CAPTIONS, FERRY_DESK_DROP } from '../shared/keepYourReceiptCopy.ts';
 import { blueprintFromPhotoBlob, type PhotoBlueprint } from '../shared/photoBlueprint.ts';
@@ -141,6 +142,7 @@ export function useHarborSpine(
     const save = saveRef.current;
     const fs = save.firstStreet;
     engine.renderStageVisual({ ...stageVisual(fs), counterObject: counterObjectRef.current });
+    engine.showOutposts(save.blueprints.flatMap((b) => (b.outpost ? [b.outpost] : [])));
     if (fs.stage === 'open' && (forceThing || save.openThingShop !== fs.shopType)) {
       const thing = makeFirstStreetThing(fs, FIRST_STREET_THING_PLACE);
       void engine
@@ -348,19 +350,26 @@ export function useHarborSpine(
     if (!engine) return false;
     const save = saveRef.current;
     const kiosk = bp.things[0];
+    const lot = nextLot(save.blueprints, bp.id);
     const placed = {
       ...kiosk,
-      parts: { ...kiosk.parts, place: ferryDeskKioskPlace(save.blueprints.length, kiosk.parts.place.turn) },
+      parts: { ...kiosk.parts, place: ferryDeskKioskPlace(lot, kiosk.parts.place.turn) },
     };
+    // Four lots: a new stamp takes the place of whatever stood on its lot, kiosk and all.
+    const evicted = save.blueprints.filter((b) => b.id !== bp.id && b.outpost?.lot === lot);
+    for (const old of evicted) engine.removeGlbAsset(`thing-${old.id}-kiosk`);
     await engine.importGlbFile(new File([JSON.stringify(markSpinePlaced(placed))], `${bp.id}.json`, { type: 'application/json' }), 'prop', false);
     const minute = now();
     persist({
       ...saveRef.current,
       blueprints: [
-        ...saveRef.current.blueprints.filter((b) => b.id !== bp.id),
-        { id: bp.id, name: bp.name, channel: bp.channel, palette: bp.palette, receiptLines: bp.receiptLines },
+        ...saveRef.current.blueprints
+          .filter((b) => b.id !== bp.id)
+          .map((b) => (evicted.includes(b) ? { ...b, outpost: undefined } : b)),
+        { id: bp.id, name: bp.name, channel: bp.channel, palette: bp.palette, receiptLines: bp.receiptLines, outpost: outpostFromBlueprint(bp, lot) },
       ].slice(-12),
     });
+    showStreet();
     ledgerRef.current.append({
       minute, actorId: 'ferry-desk', actorName: 'Ferry Desk', verb: 'stamped',
       placeId: 'ch08-fjord', placeName: 'CH 08 Fjord', caption: CH00_CAPTIONS.blueprint,
@@ -370,7 +379,7 @@ export function useHarborSpine(
     flushLedger();
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engineRef, flushLedger, persist]);
+  }, [engineRef, flushLedger, persist, showStreet]);
 
   const lockSky = useCallback(() => {
     skyLockedRef.current = true;

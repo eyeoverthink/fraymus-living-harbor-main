@@ -247,12 +247,12 @@ export function parseWorldPrompt(rawInput: string): ParsedWorldPrompt {
     spawns.cars = extractCountBefore(input, /\b(cars?|taxis?|vehicles?|traffic|coupes?|trucks?)\b/, 2, 5);
   }
 
-  // Harbor Tunnels, Mystery Crates & Glowing Shells (also accepts legacy warp/pipe/coin keywords)
+  // Harbor Tunnels, Harbor Gear (crab pots, brass lanterns, pilings) & Glowing Shells (also accepts legacy warp/pipe/coin keywords)
   if (/\b(tunnel|tunnels|harbor tunnel|pipe|pipes|warp|mario)\b/.test(input)) {
     spawns.warpPipes = extractCountBefore(input, /\b(harbor tunnels?|tunnels?|warp pipes?|pipes?|warp|mario)\b/, 2, 4);
   }
-  if (/\b(crate|crates|question|mystery|mario|powerup|block)\b/.test(input) && /\b(crate|crates|question|mystery|mario|\?)\b/.test(input)) {
-    spawns.questionBlocks = extractCountBefore(input, /\b(mystery crates?|crates?|question blocks?|mystery blocks?|mario)\b/, 2, 6);
+  if (/\b(crab pots?|harbor gear|brass lanterns?|pilings?|crates?|question|mystery|mario)\b/.test(input)) {
+    spawns.questionBlocks = extractCountBefore(input, /\b(crab pots?|harbor gear|brass lanterns?|pilings?|mystery crates?|crates?|question blocks?|mystery blocks?|mario)\b/, 2, 6);
   }
   if (/\b(shell|shells|seashell|seashells|pearl|coin|coins|gold|treasure|mario)\b/.test(input)) {
     spawns.coins = extractCountBefore(input, /\b(glowing shells?|seashells?|shells?|pearls?|coins?|gold|treasure|mario)\b/, 6, 15);
@@ -274,7 +274,7 @@ export function parseWorldPrompt(rawInput: string): ParsedWorldPrompt {
   if (spawns.citizens > 0) parts.push(`+${spawns.citizens} ${spawns.citizens === 1 ? 'citizen' : 'citizens'}`);
   if (spawns.cars > 0) parts.push(`+${spawns.cars} ${spawns.cars === 1 ? 'car' : 'cars'}`);
   if (spawns.warpPipes > 0) parts.push(`+${spawns.warpPipes} harbor ${spawns.warpPipes === 1 ? 'tunnel' : 'tunnels'}`);
-  if (spawns.questionBlocks > 0) parts.push(`+${spawns.questionBlocks} mystery ${spawns.questionBlocks === 1 ? 'crate' : 'crates'}`);
+  if (spawns.questionBlocks > 0) parts.push(`+${spawns.questionBlocks} harbor gear`);
   if (spawns.coins > 0) parts.push(`+${spawns.coins} glowing shells`);
 
   const matched = parts.length > 0;

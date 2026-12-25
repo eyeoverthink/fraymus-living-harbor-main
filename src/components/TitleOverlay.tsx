@@ -33,6 +33,8 @@ interface TitleOverlayProps {
   onToggleTvAudio: () => void;
   /** CH 00 Living Harbor: the director's caption and the way in. Both stay visible while the rest fades. */
   ch00?: { caption: string; placeName: string; hudAlpha: number; onStepOff: () => void };
+  /** CH 08: open the Ferry Desk to stamp a photo onto the fjord's shore. */
+  onOpenFerryDesk?: () => void;
 }
 
 export function TitleOverlay({
@@ -49,6 +51,7 @@ export function TitleOverlay({
   onContributeMutualAid,
   onToggleTvAudio,
   ch00,
+  onOpenFerryDesk,
 }: TitleOverlayProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -139,12 +142,13 @@ export function TitleOverlay({
             }`}
           >
             {hud.radioPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            <span>{hud.radioPlaying ? `${activeRadio.freq} On Air` : 'Listen to Radio'}</span>
+            <span className="hidden sm:inline">{hud.radioPlaying ? `${activeRadio.freq} On Air` : 'Listen to Radio'}</span>
           </button>
 
           <button
             type="button"
             data-testid="btn-toggle-tv-guide"
+            aria-label="People and schedules"
             onClick={() => setGuideOpen((v) => !v)}
             aria-expanded={guideOpen}
             className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -154,7 +158,7 @@ export function TitleOverlay({
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>People &amp; Schedules ({hud.personaLife.personas.length})</span>
+            <span className="hidden sm:inline">People &amp; Schedules ({hud.personaLife.personas.length})</span>
           </button>
         </div>
       </div>
@@ -362,8 +366,8 @@ export function TitleOverlay({
             data-testid="ch00-caption"
             aria-live="polite"
           >
-            <span className="font-mono-num text-amber-300 text-xs mr-2">CH 00 · {ch00!.placeName}</span>
-            {ch00!.caption}
+            <span className="block font-mono-num text-amber-300 text-xs">CH 00 · {ch00!.placeName}</span>
+            <span className="block text-balance sm:whitespace-nowrap">{ch00!.caption}</span>
           </p>
           <button
             type="button"
@@ -411,7 +415,7 @@ export function TitleOverlay({
             </div>
 
             {/* Channel Switcher Strip */}
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="TV Channel Switcher">
+            <div className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" role="group" aria-label="TV Channel Switcher">
               <button
                 type="button"
                 data-testid="btn-tv-ch-prev"
@@ -455,17 +459,17 @@ export function TitleOverlay({
 
           {/* Primary Entry Actions */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 lg:border-l lg:border-white/10 lg:pl-5">
-            {hud.homeTv.channel === 0 && (
+            {hud.homeTv.channel === 8 && onOpenFerryDesk && (
               <button
                 type="button"
-                data-testid="btn-step-off-ferry"
+                data-testid="btn-tv-ferry-desk"
                 onClick={(e) => {
                   e.currentTarget.blur();
-                  onStart();
+                  onOpenFerryDesk();
                 }}
-                className="px-6 py-3.5 rounded-xl bg-teal-400 hover:bg-teal-300 active:scale-[0.98] text-slate-950 font-display font-bold text-base tracking-tight shadow-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-[0.98] text-slate-950 font-display font-bold text-sm sm:text-base tracking-tight shadow-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
               >
-                Step off the ferry
+                Stamp a photo here
               </button>
             )}
 

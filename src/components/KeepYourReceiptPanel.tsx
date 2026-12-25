@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { KeepYourReceiptSnapshot } from '../game/keepYourReceiptEngine';
 import type { ShopType, Stage } from '../shared/firstStreet.ts';
+import { receiptExtras } from '../shared/receiptPassport.ts';
 import { BasementScene } from './BasementScene';
 import { DraggableBox } from './DraggableBox';
 
@@ -54,6 +55,7 @@ export function KeepYourReceiptPanel({
   onStampShopChoice,
 }: KeepYourReceiptPanelProps) {
   const [sceneOpen, setSceneOpen] = useState(false);
+  const [narrow] = useState(() => window.innerWidth < 640);
   const leaseOpen = firstStreetStage === 'vacant';
   // The first time the player reaches the basement while 14 First is still for lease, the scene plays.
   useEffect(() => {
@@ -80,9 +82,12 @@ export function KeepYourReceiptPanel({
       {/* Top Row: Left Story & Investigation Deck + Right Receipt Book & Return Controls */}
       <div className="flex items-start justify-between gap-4">
         <DraggableBox
+          // On a phone one card shows at a time: the deck folds while the scene is open.
+          key={narrow && sceneOpen ? 'scene' : 'deck'}
+          startFolded={narrow && (sceneOpen || !!kr.activeDialogue)}
           id="kr-main-deck"
           title="Keep Your Receipt · 14 First Street"
-          defaultPosition={{ x: 20, y: 20 }}
+          defaultPosition={narrow ? { x: 12, y: 68 } : { x: 20, y: 20 }}
           testId="draggable-kr-deck"
         >
           <div className="space-y-3">
@@ -200,17 +205,6 @@ export function KeepYourReceiptPanel({
                     <Eye className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Inspect Receipt Wall</span>
                   </button>
-                  {leaseOpen && (
-                    <button
-                      type="button"
-                      data-testid="btn-kr-basement-scene"
-                      onClick={() => setSceneOpen(true)}
-                      className="col-span-2 px-2.5 py-2 rounded-xl border bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400 text-left text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <Receipt className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Somebody kept your receipts. Pick the shop.</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     data-testid="btn-kr-exit-basement"
@@ -249,6 +243,18 @@ export function KeepYourReceiptPanel({
                     <span className="truncate">Hunt Cartoon You</span>
                   </button>
                 </>
+              )}
+
+              {(kr.inBasement || kr.visitedBasement) && leaseOpen && (
+                <button
+                  type="button"
+                  data-testid="btn-kr-basement-scene"
+                  onClick={() => setSceneOpen(true)}
+                  className="col-span-2 px-2.5 py-2 rounded-xl border bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400 text-left text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Receipt className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Somebody kept your receipts. Pick the shop.</span>
+                </button>
               )}
 
               <button
@@ -382,8 +388,7 @@ export function KeepYourReceiptPanel({
                     <div className="mt-2 pt-1.5 border-t border-dashed border-slate-400/60 text-[9px] font-mono-num text-slate-600 space-y-0.5 bg-slate-200/50 p-1.5 rounded">
                       <div>ID: {r.id}</div>
                       <div>Billed: {r.billedTo}</div>
-                      <div>Hash: 0x8a92f1b4c</div>
-                      <div>Status: Verified Hash Chain</div>
+                      <div>Chain: {receiptExtras(kr.receipts.slice(kr.receipts.indexOf(r)), kr.newcomerName).head}</div>
                     </div>
                   )}
                 </div>
@@ -396,7 +401,13 @@ export function KeepYourReceiptPanel({
       {/* Bottom Center: Atmospheric Story Dialogue Card */}
       <div className="flex justify-center">
         {sceneOpen ? (
-          <BasementScene onStamp={onStampShopChoice} onClose={() => setSceneOpen(false)} cash={cash} />
+          <BasementScene
+            onStamp={onStampShopChoice}
+            onClose={() => setSceneOpen(false)}
+            onGoUpstairs={onExitBasement}
+            startUpstairs={!kr.inBasement}
+            cash={cash}
+          />
         ) : kr.activeDialogue && (
           <div
             data-testid="kr-dialogue-card"

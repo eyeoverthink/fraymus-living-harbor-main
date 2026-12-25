@@ -157,7 +157,7 @@ export function createStarterPickups(): PickupEntity[] {
     make('pk-health-1', 'health', -4.8, 1.05, 5.2, 100),
     make('pk-armour-1', 'armour', 5.2, 1.05, -5.0, 100),
     make('pk-adren-1', 'adrenaline', -12.5, 1.05, -2.0, 10),
-    make('pk-launch-1', 'launcher', 3.0, 1.05, 7.6, 8),
+    make('pk-launch-1', 'launcher', 7.6, 1.05, 11.3, 8),
     make('pk-money-1', 'money', -8.0, 1.05, -13.5, 75),
 
     // 5 Hidden Packages (CollectablePickup) across Harborblock Island

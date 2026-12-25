@@ -9,7 +9,6 @@ export interface ProceduralTexturePack {
   stoneBump: THREE.CanvasTexture;
   asphaltMap: THREE.CanvasTexture;
   plazaMap: THREE.CanvasTexture;
-  questionBlockMap: THREE.CanvasTexture;
   lighthouseStripeMap: THREE.CanvasTexture;
   waterBump: THREE.CanvasTexture;
   contactShadowMap: THREE.CanvasTexture;
@@ -148,73 +147,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const plazaMap = configureTexture(plzC, aniso, true, 5);
 
-  // 6. Maritime Mystery Crate Texture (replaces ? block with weathered harbor cargo crate)
-  const [qC, qCtx] = makeCanvas(256);
-  // Warm cedar plank base
-  qCtx.fillStyle = '#9a6332';
-  qCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 6; i++) {
-    const py = i * (256 / 6);
-    qCtx.fillStyle = i % 2 === 0 ? '#a9703c' : '#8e5a2b';
-    qCtx.fillRect(14, py + 2, 228, 256 / 6 - 4);
-    qCtx.fillStyle = '#5c3617';
-    qCtx.fillRect(14, py, 228, 3);
-  }
-  // Diagonal timber cross-brace
-  qCtx.strokeStyle = '#7c4a21';
-  qCtx.lineWidth = 22;
-  qCtx.beginPath();
-  qCtx.moveTo(26, 26);
-  qCtx.lineTo(230, 230);
-  qCtx.moveTo(230, 26);
-  qCtx.lineTo(26, 230);
-  qCtx.stroke();
-  // Heavy outer timber frame
-  qCtx.strokeStyle = '#6b3e1a';
-  qCtx.lineWidth = 24;
-  qCtx.strokeRect(12, 12, 232, 232);
-  // Dark wrought-iron corner brackets & brass rivets
-  qCtx.fillStyle = '#27303f';
-  const corners = [[0, 0], [212, 0], [0, 212], [212, 212]];
-  for (const [cx, cy] of corners) {
-    qCtx.fillRect(cx, cy, 44, 44);
-  }
-  qCtx.fillStyle = '#fbbf24';
-  const rivets = [[22, 22], [234, 22], [22, 234], [234, 234]];
-  for (const [rx, ry] of rivets) {
-    qCtx.beginPath();
-    qCtx.arc(rx, ry, 7, 0, Math.PI * 2);
-    qCtx.fill();
-  }
-  // Center glowing sea-gold compass star seal
-  qCtx.save();
-  qCtx.translate(128, 128);
-  qCtx.fillStyle = '#1e293b';
-  qCtx.beginPath();
-  qCtx.arc(0, 0, 56, 0, Math.PI * 2);
-  qCtx.fill();
-  qCtx.strokeStyle = '#38bdf8';
-  qCtx.lineWidth = 5;
-  qCtx.stroke();
-  qCtx.fillStyle = '#fde68a';
-  qCtx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const ang = (i * Math.PI) / 4 - Math.PI / 2;
-    const rad = i % 2 === 0 ? 42 : 16;
-    const px = Math.cos(ang) * rad;
-    const py = Math.sin(ang) * rad;
-    if (i === 0) qCtx.moveTo(px, py);
-    else qCtx.lineTo(px, py);
-  }
-  qCtx.closePath();
-  qCtx.fill();
-  qCtx.fillStyle = '#5eead4';
-  qCtx.beginPath();
-  qCtx.arc(0, 0, 11, 0, Math.PI * 2);
-  qCtx.fill();
-  qCtx.restore();
-  const questionBlockMap = configureTexture(qC, aniso, true);
-
   // 7. Lighthouse Red/White Stripe Texture
   const [lhC, lhCtx] = makeCanvas(256);
   const bands = 6;
@@ -259,7 +191,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     stoneBump,
     asphaltMap,
     plazaMap,
-    questionBlockMap,
     lighthouseStripeMap,
     waterBump,
     contactShadowMap,
@@ -274,7 +205,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     stoneBump,
     asphaltMap,
     plazaMap,
-    questionBlockMap,
     lighthouseStripeMap,
     waterBump,
     contactShadowMap,

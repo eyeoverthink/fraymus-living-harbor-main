@@ -18,7 +18,6 @@ import type {
   SelectedEntityInfo,
   ShopEntity,
   ShopKind,
-  TimeOfDay,
   TreeEntity,
   TreeKind,
   WorldAtmosphere,
@@ -86,7 +85,12 @@ import { drawThing } from '../shared/drawThing.ts';
 import { readShelf, writeShelf, type KeptAsset, type KeptSpot } from '../shared/assetShelf.ts';
 import { repoThings } from '../shared/repoThings.ts';
 import { tickThings, type LiveThing } from '../shared/systems.ts';
-import { FIRST_STREET_COUNTER, FIRST_STREET_STAGE, MINA_COUNTER, facingYaw, harborPlace, shotPose, spinePlace } from '../shared/harborPlaces.ts';
+import { receiptExtras } from '../shared/receiptPassport.ts';
+import { ClearView } from './clearView.ts';
+import { harborPropLook, setHarborPropUsed } from './harborPropModels.ts';
+import { buildFjord, type FjordHandle } from './fjordModels.ts';
+import type { FjordOutpost } from '../shared/fjordPlace.ts';
+import { FIRST_STREET_COUNTER, FIRST_STREET_STAGE, HARBOR_PLACES, MINA_COUNTER, facingYaw, harborPlace, shotPose, spinePlace } from '../shared/harborPlaces.ts';
 import {
   GpuResourceRefPool,
   SCENE_MANIFEST_STORAGE_KEY,
@@ -356,6 +360,9 @@ function detectSoftwareGl(): boolean {
   }
 }
 
+const ROAM_CAMERA = new THREE.Vector3(8.5, 4.9, 9.5); // from the player's head to the walking camera
+const SOUP_PRICE = 6; // the amount Mina's receipt prints
+
 export class DioramaEngine {
   private container: HTMLElement;
   private callbacks: DioramaEngineCallbacks;
@@ -576,7 +583,7 @@ export class DioramaEngine {
 
   // Player avatar (Mario + GTA Roam)
   private playerMesh!: THREE.Group;
-  private playerPos = new THREE.Vector3(0, groundHeightAt(0, 6.2), 6.2);
+  private playerPos = new THREE.Vector3(0, groundHeightAt(0, 3.6), 3.6);
   private playerVel = new THREE.Vector3();
   private playerYaw = Math.PI;
   private playerWalkPhase = 0;
@@ -598,7 +605,7 @@ export class DioramaEngine {
   private duetModels!: DuetWorldModelsHandle;
   private rideBeaconMesh!: THREE.Mesh;
   private activeChamber: InteriorChamberId = 'overworld';
-  private chamberReturnPos = { x: 0, z: 6.2 };
+  private chamberReturnPos = { x: 0, z: 3.6 };
   private nearInteriorDoor: { id: InteriorChamberId; label: string } | null = null;
   private nearBoardwalk = false;
   private nearMainlandFerry = false;
@@ -633,6 +640,10 @@ export class DioramaEngine {
   // "Keep Your Receipt" Parallel Dusk Universe (Shop Memory, AI Cartoon You, Two Pis, 14 First St Basement)
   private keepReceipt!: KeepYourReceiptEngine;
   private keepReceiptModels!: KeepYourReceiptModelsHandle;
+  private fjord!: FjordHandle;
+  private readonly clearView = new ClearView();
+  private clearViewAt = -1;
+  private readonly roamOffset = ROAM_CAMERA.clone();
 
   // Input
   private keys = new Set<string>();
@@ -1021,8 +1032,8 @@ export class DioramaEngine {
       {
         waypoints: [
           { x: -10.8, z: 11.8 },
-          { x: -3.8, z: 10.6 },
-          { x: -3.6, z: 3.4 },
+          { x: -4.4, z: 10.9 },
+          { x: -4.4, z: 3.4 },
           { x: -10.4, z: 3.6 },
         ],
         speed: 1.42,
@@ -1064,6 +1075,9 @@ export class DioramaEngine {
     // Mount Parallel Dusk Universe ("Keep Your Receipt": Mina's Dusk Soup, 14 First St, Two Pis, AI Cartoon You & Subterranean Receipt Wall)
     this.keepReceiptModels = buildKeepYourReceiptModels(groundHeightAt);
     this.scene.add(this.keepReceiptModels.overworldGroup);
+    this.scene.add(this.keepReceiptModels.streetGroup);
+    this.fjord = buildFjord();
+    this.scene.add(this.fjord.group);
     this.scene.add(this.keepReceiptModels.basementGroup);
     const initKr = this.keepReceipt.getSnapshot();
     this.keepReceiptModels.updateReceiptWall(initKr.receipts, initKr.newcomerName);
@@ -1658,6 +1672,8 @@ export class DioramaEngine {
   }
 
   private mountMarioProp(prop: MarioPropEntity, animate = true) {
+    // Crab pots and lanterns stand on the ground, also in saves from when these floated at 2.8.
+    if (prop.kind === 'question_block') prop.y = groundHeightAt(prop.x, prop.z);
     const mesh = buildMarioPropModel(prop, this.textures);
     mesh.position.set(prop.x, prop.y, prop.z);
     mesh.userData = { ...mesh.userData, entityType: 'mario', entityId: prop.id };
@@ -2335,8 +2351,8 @@ export class DioramaEngine {
       actNumber: campSnap.act,
       skyEntropyLevel: campSnap.skyEntropyLevel,
       installedApps: this.screenwriter.getSnapshot().frayApps.map((a) => a.uri),
+      extras: { keepYourReceipt: receiptExtras(krSnap.receipts, krSnap.newcomerName) },
       extraFields: {
-        toonReceipts: krSnap.receipts.slice(0, 8),
         cartoonTrace: {
           newcomerName: krSnap.newcomerName,
           dayNumber: krSnap.dayNumber,
@@ -2406,8 +2422,8 @@ export class DioramaEngine {
       actNumber: campSnap.act,
       skyEntropyLevel: campSnap.skyEntropyLevel,
       installedApps: this.screenwriter.getSnapshot().frayApps.map((a) => a.uri),
+      extras: { keepYourReceipt: receiptExtras(krSnap.receipts, krSnap.newcomerName) },
       extraFields: {
-        toonReceipts: krSnap.receipts.slice(0, 8),
         cartoonTrace: {
           newcomerName: krSnap.newcomerName,
           dayNumber: krSnap.dayNumber,
@@ -2699,7 +2715,6 @@ export class DioramaEngine {
     this.emitHudSnapshot();
   }
 
-
   public decryptUnderGridTerminal(terminalId: UnderGridTerminal['id']) {
     const res = this.campaign.decryptTerminal(terminalId);
     if (!res.ok || !res.terminal) return;
@@ -2933,7 +2948,7 @@ export class DioramaEngine {
         id: this.nextId('qblk'),
         kind: 'question_block',
         x: spot.x,
-        y: 2.8,
+        y: groundHeightAt(spot.x, spot.z),
         z: spot.z,
         used: false,
       };
@@ -3709,7 +3724,7 @@ export class DioramaEngine {
     this.coins = createStarterCoins();
     this.selectedRef = null;
     this.drivingCarId = null;
-    this.playerPos.set(0, groundHeightAt(0, 6.2), 6.2);
+    this.playerPos.set(0, groundHeightAt(0, 3.6), 3.6);
     this.playerVel.set(0, 0, 0);
     this.rebuildAllDynamicMeshes();
     this.applyAtmosphereVisuals(false);
@@ -4868,6 +4883,7 @@ export class DioramaEngine {
     const key = JSON.stringify(d);
     if (key === this.stageVisualKey) return;
     this.stageVisualKey = key;
+    this.keepReceiptModels.shop14Group.visible = d.stage !== 'open';
     if (!this.stageVisualGroup) {
       this.stageVisualGroup = new THREE.Group();
       this.stageVisualGroup.position.set(
@@ -4919,14 +4935,15 @@ export class DioramaEngine {
     };
 
     // The sign out front always carries stageVisual's words: FOR LEASE 0 / 120, COMING SOON, OPEN.
-    box(0.12, 1.5, 0.12, 0x3a2a35, 1.9, 0.75, 2.75);
+    const signX = HARBOR_PLACES['14-first'].signX - FIRST_STREET_STAGE.x;
+    box(0.12, 1.5, 0.12, 0x3a2a35, signX, 0.75, 2.75);
     const sign = label(d.signText, 2.2, 0.8, d.stage === 'open' ? '#17142a' : '#f3e4c8', d.stage === 'open' ? '#ffd27a' : '#17142a');
-    sign.position.set(1.9, 1.75, 2.82);
+    sign.position.set(signX, 1.75, 2.82);
     group.add(sign);
     if (d.stage === 'vacant' || d.stage === 'pooling') {
-      box(2.0, 0.08, 0.04, 0x3a2a35, 1.9, 1.3, 2.84);
+      box(2.0, 0.08, 0.04, 0x3a2a35, signX, 1.3, 2.84);
       const fill = Math.max(0.02, Math.min(1, d.progress01));
-      box(2.0 * fill, 0.08, 0.06, 0x2f8178, 1.9 - (2.0 * (1 - fill)) / 2, 1.3, 2.86);
+      box(2.0 * fill, 0.08, 0.06, 0x2f8178, signX - (2.0 * (1 - fill)) / 2, 1.3, 2.86);
     }
     for (let i = 0; i < d.scaffoldLevel; i++) {
       box(4.6, 0.1, 0.5, 0x8a5f42, 0, 1.15 * (i + 1), 1.95);
@@ -4935,14 +4952,14 @@ export class DioramaEngine {
       for (const x of [-2.25, 2.25]) box(0.1, 1.15 * d.scaffoldLevel + 0.5, 0.1, 0x9aa3ad, x, (1.15 * d.scaffoldLevel + 0.5) / 2, 1.95);
     }
     if (d.props.includes('crates')) {
-      box(0.7, 0.6, 0.7, 0xa47148, -1.6, 0.3, 2.7);
-      box(0.6, 0.5, 0.6, 0x8a5f42, -1.0, 0.25, 3.1);
+      box(0.7, 0.6, 0.7, 0xa47148, 1.7, 0.3, 2.7);
+      box(0.6, 0.5, 0.6, 0x8a5f42, 1.1, 0.25, 3.1);
     }
     if (d.props.includes('ladder')) box(0.5, 2.6, 0.08, 0xc89b5a, -2.0, 1.3, 2.3).rotation.x = -0.25;
     if (d.props.includes('counter')) box(2.4, 0.95, 0.7, 0x92400e, 0, 0.48, FIRST_STREET_COUNTER.z - FIRST_STREET_STAGE.z);
     if (d.props.includes('menu-board')) {
       const menu = label('MENU', 0.9, 1.1, '#1f2a24', '#fff1d6');
-      menu.position.set(-1.9, 0.9, 2.9);
+      menu.position.set(1.9, 0.9, 2.9);
       group.add(menu);
     }
     if (d.props.includes('lantern')) box(0.34, 0.42, 0.34, 0xffc46e, 1.0, 2.5, 2.3, true);
@@ -4958,6 +4975,11 @@ export class DioramaEngine {
       tag.position.set(lx, base + spot.y + 0.62, lz + 0.05);
       group.add(tag);
     }
+  }
+
+  /** Hook 4. The outposts the Ferry Desk stamped, drawn on their lots of the CH 08 shore. */
+  public showOutposts(list: readonly FjordOutpost[]) {
+    this.fjord.showOutposts(list);
   }
 
   /** Hook 3. Sky lighting from a Chronos minute of day. The caller skips it while a sky prompt rules. */
@@ -5014,7 +5036,7 @@ export class DioramaEngine {
     this.keepReceipt.setActive(false);
     this.world.atmosphere.weather = 'clear';
     this.applyAtmosphereVisuals(true);
-    this.playerPos.set(0, groundHeightAt(0, 6.2), 6.2);
+    this.playerPos.set(0, groundHeightAt(0, 3.6), 3.6);
     this.playerMesh.position.copy(this.playerPos);
     if (this.keepReceiptModels) {
       this.keepReceiptModels.overworldGroup.visible = false;
@@ -5029,14 +5051,18 @@ export class DioramaEngine {
     const mx = DUSK_LANDMARKS.minaSoupShop.x;
     const mz = DUSK_LANDMARKS.minaSoupShop.z + 2.6;
     this.keepReceipt.exitBasement();
+    if (this.world.cash < SOUP_PRICE) {
+      this.lastFeedback = `Mina keeps the ladle still. Soup is ${SOUP_PRICE} credits, and you have ${Math.floor(this.world.cash)}.`;
+      soundEngine.playPlace();
+      this.emitHudSnapshot();
+      return;
+    }
     this.playerPos.set(mx, groundHeightAt(mx, mz), mz);
     this.playerYaw = Math.PI;
     this.playerMesh.position.copy(this.playerPos);
     this.playerMesh.rotation.y = this.playerYaw;
 
-    if (this.world.cash >= 6) {
-      this.world.cash -= 6;
-    }
+    this.world.cash -= SOUP_PRICE;
     const res = this.keepReceipt.buySoupAtMina(timeLabel);
     this.spawnBurst(mx, groundHeightAt(mx, mz) + 1.5, DUSK_LANDMARKS.minaSoupShop.z + 1.4, 0xf59e0b, 16);
     soundEngine.playCoin();
@@ -5610,14 +5636,14 @@ export class DioramaEngine {
         id: this.nextId('qblk'),
         kind: 'question_block',
         x: pt.x,
-        y: 2.8,
+        y: groundHeightAt(pt.x, pt.z),
         z: pt.z,
         used: false,
       };
       this.world.marioProps.push(qb);
       this.mountMarioProp(qb, true);
       soundEngine.playCoin();
-      this.lastFeedback = 'Placed Mystery Crate — jump under it in Roam mode for glowing shells!';
+      this.lastFeedback = 'Set down harbor gear. Walk up to it in Roam mode to open it.';
     }
 
     this.emitHudSnapshot();
@@ -6044,34 +6070,24 @@ export class DioramaEngine {
       }
     }
 
-    // Check Mario ? Blocks (head-bonk from below!) and Jump Pads
+    // Harbor gear opens when you walk up to it; jump pads bounce
     this.nearPipeId = null;
     for (const p of this.world.marioProps) {
       const horiz = Math.hypot(this.playerPos.x - p.x, this.playerPos.z - p.z);
-      if (p.kind === 'question_block' && horiz < 1.1 && this.playerVel.y > 0) {
-        const playerHead = this.playerPos.y + 1.65;
-        if (playerHead >= p.y && prevY + 1.65 <= p.y + 0.45) {
-          this.playerVel.y = -2.0;
-          if (!p.used) {
-            p.used = true;
-            this.world.coins += 5;
-            this.world.cash += 50;
-            this.cameraShakeTrauma = Math.min(1, this.cameraShakeTrauma + 0.3);
-            soundEngine.playCoin();
-            this.spawnBurst(p.x, p.y + 1.4, p.z, 0x5eead4, 16);
-            const qm = this.marioMeshes.get(p.id);
-            if (qm?.userData.qMesh) {
-              const mat = (qm.userData.qMesh as THREE.Mesh).material as THREE.MeshStandardMaterial;
-              mat.color.setHex(0x64748b);
-              mat.map = this.textures.woodMap;
-              mat.emissiveIntensity = 0;
-              mat.needsUpdate = true;
-            }
-            this.lastFeedback = 'Opened Mystery Crate! +5 Glowing Shells & +$50!';
-            this.emitHudSnapshot();
-          } else {
-            soundEngine.playPlace();
-          }
+      if (p.kind === 'question_block') {
+        if (!p.used && horiz < 1.7 && Math.abs(this.playerPos.y - p.y) < 1.6) {
+          p.used = true;
+          this.world.coins += 5;
+          this.world.cash += 50;
+          soundEngine.playCoin();
+          this.spawnBurst(p.x, p.y + 1.4, p.z, 0x5eead4, 16);
+          const gear = this.marioMeshes.get(p.id)?.userData.harborProp as THREE.Object3D | undefined;
+          if (gear) setHarborPropUsed(gear, true);
+          this.lastFeedback =
+            harborPropLook(p.id) === 'crab-pots'
+              ? 'You emptied the crab pots: 5 glowing shells and $50 from the harbor.'
+              : 'You lit the brass lantern: 5 glowing shells and $50 from the harbor.';
+          this.emitHudSnapshot();
         }
       } else if (p.kind === 'jump_pad' && horiz < 1.05 && this.playerPos.y <= p.y + 0.8 && this.playerVel.y <= 0.5) {
         this.playerVel.y = 15.2;
@@ -6170,7 +6186,13 @@ export class DioramaEngine {
     }
 
     // Smooth street-level third-person Roam follow camera (tighter & more immersive than aerial diorama view)
-    _vec3A.set(this.playerPos.x + 8.5, this.playerPos.y + 6.4, this.playerPos.z + 9.5);
+    // It rises when a building or a tree would stand between it and you.
+    if (this.elapsed - this.clearViewAt > 0.2 || this.elapsed < this.clearViewAt) {
+      this.clearViewAt = this.elapsed;
+      _vec3B.set(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
+      this.clearView.offset(this.scene, this.playerMesh, _vec3B, ROAM_CAMERA, this.elapsed, this.roamOffset);
+    }
+    _vec3A.set(this.playerPos.x + this.roamOffset.x, this.playerPos.y + 1.5 + this.roamOffset.y, this.playerPos.z + this.roamOffset.z);
     const camAlpha = 1 - Math.exp(-5.5 * dt);
     this.camera.position.lerp(_vec3A, camAlpha);
     _vec3B.set(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
@@ -7222,6 +7244,7 @@ export class DioramaEngine {
       const krVisible =
         this.keepReceipt.isActive() || (this.phase === 'title' && this.homeTvChannel === 7);
       this.keepReceiptModels.overworldGroup.visible = krVisible;
+      this.keepReceiptModels.keyholeRingMesh.visible = krVisible;
 
       if (this.keepReceipt.isActive()) {
         const aiRes = this.keepReceipt.stepCartoonAi(

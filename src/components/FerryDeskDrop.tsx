@@ -10,11 +10,13 @@ interface FerryDeskDropProps {
   readPhoto: (file: File) => Promise<{ ok: true; blueprint: PhotoBlueprint } | { ok: false; error: string }>;
   stampBlueprint: (bp: PhotoBlueprint) => Promise<boolean>;
   onClose: () => void;
+  /** After the stamp: go and look at it on the shore. */
+  onSee?: () => void;
   /** A photo dropped on the city itself, read as soon as the desk opens. */
   initialFile?: File | null;
 }
 
-export function FerryDeskDrop({ readPhoto, stampBlueprint, onClose, initialFile }: FerryDeskDropProps) {
+export function FerryDeskDrop({ readPhoto, stampBlueprint, onClose, onSee, initialFile }: FerryDeskDropProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [blueprint, setBlueprint] = useState<PhotoBlueprint | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +126,19 @@ export function FerryDeskDrop({ readPhoto, stampBlueprint, onClose, initialFile 
               <li>mountain {blueprint.terrain.mountainHeightM} m</li>
             </ul>
             {stamped ? (
-              <p className="text-sm font-semibold text-teal-200" data-testid="ferry-desk-stamped">{FERRY_DESK_DROP.stamped}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-teal-200" data-testid="ferry-desk-stamped">{FERRY_DESK_DROP.stamped}</p>
+                {onSee && (
+                  <button
+                    type="button"
+                    data-testid="btn-ferry-desk-see"
+                    onClick={onSee}
+                    className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  >
+                    {FERRY_DESK_DROP.see}
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => inputRef.current?.click()} className="px-3 py-1.5 rounded-lg bg-[#131f33] border border-white/12 text-xs cursor-pointer">

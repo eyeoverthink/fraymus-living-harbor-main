@@ -1,0 +1,46 @@
+{
+  "format": "fraymus-thing-v1",
+  "id": "lantern-kiosk",
+  "name": "Lantern Kiosk",
+  "about": "A small stand that sells paper lanterns. A sample: copy it, change it, and save it under a new name in this folder.",
+  "parts": {
+    "place": {
+      "x": 15.5,
+      "z": 17.5,
+      "turn": 0
+    },
+    "shop": {
+      "kind": "shop",
+      "owner": "town",
+      "opens": 0,
+      "closes": 24,
+      "till": 20
+    },
+    "goods": [
+      {
+        "id": "paper-lantern",
+        "name": "Paper lantern",
+        "price": 6,
+        "stock": 40,
+        "look": "lamp",
+        "use": {
+          "need": "fun",
+          "amount": 15
+        }
+      }
+    ],
+    "shapes": [
+      {"shape":"box","of":"stone","at":[0,0,0],"size":[3.6,0.2,3],"turn":[0,0,0],"color":"#b9b0a4"},
+      {"shape":"box","of":"boards","at":[0,0.2,-0.3],"size":[3,1,1.8],"turn":[0,0,0],"color":"#2f8178"},
+      {"shape":"box","of":"boards","at":[0,1.2,-0.2],"size":[3.3,0.12,2.2],"turn":[0,0,0],"color":"#f3e4c8"},
+      {"shape":"post","of":"paint","at":[-1.4,1.3,0.5],"size":[0.12,1.7,0.12],"turn":[0,0,0],"color":"#f3e4c8"},
+      {"shape":"post","of":"paint","at":[1.4,1.3,0.5],"size":[0.12,1.7,0.12],"turn":[0,0,0],"color":"#f3e4c8"},
+      {"shape":"box","of":"boards","at":[0,1.3,-1.1],"size":[3,1.7,0.12],"turn":[0,0,0],"color":"#24635c"},
+      {"shape":"roof","of":"slate","at":[0,3,-0.2],"size":[3.9,1,3],"turn":[0,0,0],"color":"#a8323f"},
+      {"shape":"sign","of":"paint","which":"Lanterns","at":[0,2.55,0.62],"size":[2.4,0.5,0.1],"turn":[0,0,0],"color":"#17142a","second":"#ffc46e"},
+      {"shape":"ball","of":"glow","at":[-0.9,1.35,0.4],"size":[0.45,0.55,0.45],"turn":[0,0,0],"color":"#ffb877"},
+      {"shape":"ball","of":"glow","at":[0,1.35,0.4],"size":[0.45,0.55,0.45],"turn":[0,0,0],"color":"#f08a6c"},
+      {"shape":"ball","of":"glow","at":[0.9,1.35,0.4],"size":[0.45,0.55,0.45],"turn":[0,0,0],"color":"#7fe0d2"}
+    ]
+  }
+}

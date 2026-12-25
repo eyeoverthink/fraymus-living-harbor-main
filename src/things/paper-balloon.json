@@ -1,0 +1,16 @@
+{
+  "format": "fraymus-thing-v1",
+  "id": "paper-balloon",
+  "name": "Paper Balloon",
+  "about": "A sample that moves. Its look and its behaviour are in this one file.",
+  "parts": {
+    "place": { "x": 4, "z": 19, "turn": 0 },
+    "moves": { "kind": "circle", "speed": 0.4, "size": 3 },
+    "shapes": [
+      { "shape": "ball", "of": "paint", "at": [0, 8, 0], "size": [2.6, 3.2, 2.6], "turn": [0, 0, 0], "color": "#f08a6c" },
+      { "shape": "ring", "of": "paint", "at": [0, 8.4, 0], "size": [2.7, 2.7, 0.2], "turn": [90, 0, 0], "color": "#fff1d6" },
+      { "shape": "box", "of": "boards", "at": [0, 6.7, 0], "size": [0.8, 0.6, 0.8], "turn": [0, 0, 0], "color": "#7a5236" },
+      { "shape": "lamp", "of": "glow", "at": [0, 7.4, 0], "size": [0.3, 0.4, 0.3], "turn": [0, 0, 0], "color": "#ffc46e" }
+    ]
+  }
+}

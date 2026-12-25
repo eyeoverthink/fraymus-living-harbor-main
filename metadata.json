@@ -1,0 +1,6 @@
+{
+  "name": "Harborblock City",
+  "description": "Interactive 3D urban waterfront city diorama with real-time weather and landscape prompts, block building, shops and businesses, autonomous citizens, drivable cars, and platformer mechanics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

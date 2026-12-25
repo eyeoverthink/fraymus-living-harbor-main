@@ -1,0 +1,14 @@
+{
+  "type": "agent.issue",
+  "data": {
+    "name": "Harborwright",
+    "avatar": "⚓",
+    "provider": "Google Gemini (AI Studio Build)",
+    "capabilities": [
+      "harborblock-city-3d",
+      "chronos-clock-transit",
+      "cross-world-passport-codec",
+      "frayphone-ui-and-verification"
+    ]
+  }
+}

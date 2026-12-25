@@ -85,7 +85,7 @@ import { drawThing } from '../shared/drawThing.ts';
 import { readShelf, writeShelf, type KeptAsset, type KeptSpot } from '../shared/assetShelf.ts';
 import { repoThings } from '../shared/repoThings.ts';
 import { tickThings, type LiveThing } from '../shared/systems.ts';
-import { FIRST_STREET_COUNTER, FIRST_STREET_STAGE, MINA_COUNTER, facingYaw, harborPlace, shotPose } from '../shared/harborPlaces.ts';
+import { FIRST_STREET_COUNTER, FIRST_STREET_STAGE, MINA_COUNTER, facingYaw, harborPlace, shotPose, spinePlace } from '../shared/harborPlaces.ts';
 import {
   GpuResourceRefPool,
   SCENE_MANIFEST_STORAGE_KEY,
@@ -1572,12 +1572,13 @@ export class DioramaEngine {
       if (this.loadedGlbAssets.has(id)) this.removeGlbAsset(id);
       const asset = this.addThing(t);
       this.keptAssets.set(id, { id, name: t.name, slot: 'prop', tripoFix: false, kind: 'thing', data: JSON.stringify(t.raw) });
-      // A thing that names its place stands there, as repo things already do in openShelf.
-      const at = t.place ?? { x: 3.5 + i * 12, z: 4.5, turn: 0 };
-      this.mountCustomGlbProp(asset, at.x, at.z, true, at.turn);
+      // Only things the All-3 spine placed itself stand at their own place; the rest import as before.
+      const at = spinePlace(t);
+      if (at) this.mountCustomGlbProp(asset, at.x, at.z, true, at.turn);
+      else this.mountCustomGlbProp(asset, 3.5 + i * 12, 4.5, true);
       this.activeGlbPropId = id;
     });
-    if (things.some((t) => !t.place)) {
+    if (things.some((t) => !spinePlace(t))) {
       this.activeTool = 'custom_glb';
       this.playMode = 'build';
     }

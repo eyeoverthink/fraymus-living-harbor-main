@@ -31,3 +31,18 @@ describe("harbor places", () => {
     assert.deepEqual(ferryDeskKioskPlace(0), ferryDeskKioskPlace(4));
   });
 });
+
+describe("spine-placed things", () => {
+  test("only things the spine marks keep their own place", async () => {
+    const { openThings } = await import("./things.ts");
+    const { makeFirstStreetThing } = await import("./firstStreet.ts");
+    const { markSpinePlaced, spinePlace, FIRST_STREET_THING_PLACE } = await import("./harborPlaces.ts");
+    const fs = { stage: "open", shopType: "soup-counter", shopName: "Holes In Skin" } as never;
+    const thing = makeFirstStreetThing(fs, FIRST_STREET_THING_PLACE);
+    const plain = openThings(JSON.stringify(thing), "someone-elses.json").things[0];
+    assert.ok(plain.place, "the file names a place");
+    assert.equal(spinePlace(plain), null, "an unmarked file falls back to the old import");
+    const marked = openThings(JSON.stringify(markSpinePlaced(thing)), "14-first-street.json").things[0];
+    assert.deepEqual(spinePlace(marked), marked.place);
+  });
+});

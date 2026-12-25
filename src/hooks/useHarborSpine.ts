@@ -28,7 +28,7 @@ import {
   type FirstStreetSave,
 } from '../shared/firstStreetSave.ts';
 import { bridgeEvents, liveFirstStreetEvents, returnPass, sleepToTomorrow } from '../shared/harborSpine.ts';
-import { FIRST_STREET_THING_PLACE, ferryDeskKioskPlace, harborPlace } from '../shared/harborPlaces.ts';
+import { FIRST_STREET_THING_PLACE, ferryDeskKioskPlace, harborPlace, markSpinePlaced } from '../shared/harborPlaces.ts';
 import { CH00_CAPTIONS, FERRY_DESK_DROP } from '../shared/keepYourReceiptCopy.ts';
 import { blueprintFromPhotoBlob, type PhotoBlueprint } from '../shared/photoBlueprint.ts';
 import type { ReturnResult } from '../shared/returnReceipt.ts';
@@ -142,7 +142,7 @@ export function useHarborSpine(
     if (fs.stage === 'open' && (forceThing || save.openThingShop !== fs.shopType)) {
       const thing = makeFirstStreetThing(fs, FIRST_STREET_THING_PLACE);
       void engine
-        .importGlbFile(new File([JSON.stringify(thing)], '14-first-street.json', { type: 'application/json' }), 'prop', false)
+        .importGlbFile(new File([JSON.stringify(markSpinePlaced(thing))], '14-first-street.json', { type: 'application/json' }), 'prop', false)
         .then(() => persist({ ...saveRef.current, openThingShop: fs.shopType }))
         .catch((err) => console.warn('[14 First] the open shop could not be placed', err));
     }
@@ -332,7 +332,7 @@ export function useHarborSpine(
       ...kiosk,
       parts: { ...kiosk.parts, place: ferryDeskKioskPlace(save.blueprints.length, kiosk.parts.place.turn) },
     };
-    await engine.importGlbFile(new File([JSON.stringify(placed)], `${bp.id}.json`, { type: 'application/json' }), 'prop', false);
+    await engine.importGlbFile(new File([JSON.stringify(markSpinePlaced(placed))], `${bp.id}.json`, { type: 'application/json' }), 'prop', false);
     const minute = now();
     persist({
       ...saveRef.current,

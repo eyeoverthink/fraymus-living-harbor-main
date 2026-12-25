@@ -67,3 +67,20 @@ export function ferryDeskKioskPlace(index: number, turn = 0) {
   const lot = FERRY_DESK_LOTS[((index % 4) + 4) % 4];
   return { x: lot.x, z: lot.z, turn };
 }
+
+// Things the spine places itself (the 14 First Street shop, Ferry Desk kiosks) carry this mark.
+// Only those stand at their own place without switching to build mode; every other import keeps
+// the old behaviour (a row at 3.5 + i*12, 4.5, then build mode), even if its file names a place.
+export const HARBOR_SPINE_MARK = 'harbor-spine';
+
+export function markSpinePlaced<T extends object>(thing: T): T & { placedBy: string } {
+  return { ...thing, placedBy: HARBOR_SPINE_MARK };
+}
+
+export function spinePlace(t: {
+  place: { x: number; z: number; turn: number } | null;
+  raw: unknown;
+}): { x: number; z: number; turn: number } | null {
+  const raw = t.raw as { placedBy?: unknown } | null;
+  return t.place && raw && typeof raw === 'object' && raw.placedBy === HARBOR_SPINE_MARK ? t.place : null;
+}

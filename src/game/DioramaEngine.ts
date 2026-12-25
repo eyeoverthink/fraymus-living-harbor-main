@@ -85,6 +85,7 @@ import { drawThing } from '../shared/drawThing.ts';
 import { readShelf, writeShelf, type KeptAsset, type KeptSpot } from '../shared/assetShelf.ts';
 import { repoThings } from '../shared/repoThings.ts';
 import { tickThings, type LiveThing } from '../shared/systems.ts';
+import { FIRST_STREET_COUNTER, FIRST_STREET_STAGE, MINA_COUNTER, facingYaw, harborPlace, shotPose } from '../shared/harborPlaces.ts';
 import {
   GpuResourceRefPool,
   SCENE_MANIFEST_STORAGE_KEY,
@@ -273,7 +274,7 @@ import {
   type WalkInInteriorsHandle,
 } from './interiorModels';
 import { buildDuetWorldModels, type DuetWorldModelsHandle } from './duetModels';
-import { TransitAuthorityEngine, type TransitMode } from './transitClock';
+import { TransitAuthorityEngine, minuteOfDayToSkyPhase, type TransitMode } from './transitClock';
 import { WorldMirrorEngine, type MirrorSignalCategory } from './worldMirror';
 import { buildTransitWorldModels, type TransitWorldModelsHandle } from './transitModels';
 import {
@@ -618,7 +619,10 @@ export class DioramaEngine {
     PersonaSlug,
     { group: THREE.Group; walkPhase: number; prevX: number; prevZ: number }
   >();
-  private homeTvChannel: HomeTvChannelNumber = 1;
+  private homeTvChannel: HomeTvChannelNumber = 0;
+  private ch00Focus: { placeId: string; actorId: string } | null = null;
+  private stageVisualGroup: THREE.Group | null = null;
+  private stageVisualKey = '';
   private trackedPersonaSlug: PersonaSlug = 'tamsin-wrey';
   private tvCameraSmoothPos = new THREE.Vector3(25.5, 8.8, 20.5);
   private tvCameraSmoothLook = new THREE.Vector3(10.5, 2.8, -1.5);
@@ -1567,11 +1571,15 @@ export class DioramaEngine {
       if (this.loadedGlbAssets.has(id)) this.removeGlbAsset(id);
       const asset = this.addThing(t);
       this.keptAssets.set(id, { id, name: t.name, slot: 'prop', tripoFix: false, kind: 'thing', data: JSON.stringify(t.raw) });
-      this.mountCustomGlbProp(asset, 3.5 + i * 12, 4.5, true);
+      // A thing that names its place stands there, as repo things already do in openShelf.
+      const at = t.place ?? { x: 3.5 + i * 12, z: 4.5, turn: 0 };
+      this.mountCustomGlbProp(asset, at.x, at.z, true, at.turn);
       this.activeGlbPropId = id;
     });
-    this.activeTool = 'custom_glb';
-    this.playMode = 'build';
+    if (things.some((t) => !t.place)) {
+      this.activeTool = 'custom_glb';
+      this.playMode = 'build';
+    }
     this.lastFeedback = `Brought in ${things.map((t) => t.name).join(', ')}. Click the island to place more.${problems.length ? ` Left out: ${problems.join(' ')}` : ''}`;
     soundEngine.playPromptMagic();
     this.emitHudSnapshot();
@@ -4771,6 +4779,173 @@ export class DioramaEngine {
     this.toggleRadio();
   }
 
+  // --- All-3 hooks: the only three engine touches for CH 00, 14 First Street and the Chronos sky.
+  // The director, the shop and the clock decide in src/shared; these only show what they decided.
+
+  private findActorPosition(actorId: string): { x: number; z: number } | null {
+    const rig = this.castRigs.find((c) => c.rig.id === actorId);
+    if (rig) return { x: rig.rig.group.position.x, z: rig.rig.group.position.z };
+    const avatar = this.personaAvatars.get(actorId as PersonaSlug);
+    if (avatar) return { x: avatar.group.position.x, z: avatar.group.position.z };
+    const kr = this.keepReceiptModels;
+    if (kr?.overworldGroup.visible) {
+      const g = actorId === 'double' ? kr.cartoonYouGroup : actorId === 'pi' ? kr.cartoonPiGroup : null;
+      if (g) return { x: g.position.x, z: g.position.z };
+    }
+    if (actorId === 'ferry') {
+      const pose = sampleFerryPose(this.transit.clock.minuteOfDay, 0);
+      return { x: pose.x, z: pose.z };
+    }
+    return null;
+  }
+
+  private ch00ShotPose(placeId: string, actorId: string) {
+    const place = harborPlace(placeId);
+    const actor = this.findActorPosition(actorId);
+    return shotPose(place, actor?.x ?? place.signX, actor?.z ?? place.signZ);
+  }
+
+  /** Hook 1. CH 00 frames the actor if present, else the place sign. With spawnPlayer, Step off the
+   *  ferry lands the player in front of that place, facing the same actor or sign. */
+  public focusCamera(placeId: string, actorId: string, spawnPlayer = false): 'actor' | 'sign' {
+    const place = harborPlace(placeId);
+    const actor = this.findActorPosition(actorId);
+    const tx = actor?.x ?? place.signX;
+    const tz = actor?.z ?? place.signZ;
+    if (!spawnPlayer) {
+      this.ch00Focus = { placeId, actorId };
+      return actor ? 'actor' : 'sign';
+    }
+    this.ch00Focus = null;
+    const y = groundHeightAt(place.spawnX, place.spawnZ);
+    this.playerPos.set(place.spawnX, y, place.spawnZ);
+    this.playerVel.set(0, 0, 0);
+    this.playerYaw = facingYaw(place.spawnX, place.spawnZ, tx, tz);
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+    this.camera.position.set(place.spawnX - Math.sin(this.playerYaw) * 8, y + 5.6, place.spawnZ - Math.cos(this.playerYaw) * 8);
+    this.camera.lookAt(tx, y + 1.5, tz);
+    this.lastFeedback = `Stepped off the ferry at ${place.name}.`;
+    this.emitHudSnapshot();
+    return actor ? 'actor' : 'sign';
+  }
+
+  /** Hook 2. Dresses 14 First Street from stageVisual(state): lease sign, scaffold, crates, counter,
+   *  menu board, lantern, and the waiting object on a counter. No shop logic here. */
+  public renderStageVisual(d: {
+    stage: string;
+    signText: string;
+    scaffoldLevel: number;
+    progress01: number;
+    props: string[];
+    counterObject?: string | null;
+  }) {
+    const key = JSON.stringify(d);
+    if (key === this.stageVisualKey) return;
+    this.stageVisualKey = key;
+    if (!this.stageVisualGroup) {
+      this.stageVisualGroup = new THREE.Group();
+      this.stageVisualGroup.position.set(
+        FIRST_STREET_STAGE.x,
+        groundHeightAt(FIRST_STREET_STAGE.x, FIRST_STREET_STAGE.z),
+        FIRST_STREET_STAGE.z,
+      );
+      this.scene.add(this.stageVisualGroup);
+    }
+    const group = this.stageVisualGroup;
+    group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      const mat = m.material as THREE.MeshStandardMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    });
+    group.clear();
+
+    const label = (text: string, w: number, h: number, bg: string, ink: string) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = Math.round((512 * h) / w);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      let size = Math.round(canvas.height * 0.42);
+      ctx.font = `bold ${size}px system-ui, sans-serif`;
+      while (ctx.measureText(text).width > canvas.width * 0.9 && size > 12) {
+        size -= 2;
+        ctx.font = `bold ${size}px system-ui, sans-serif`;
+      }
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+    };
+    const box = (w: number, h: number, dd: number, color: number, x: number, y: number, z: number, glow = false) => {
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...(glow ? { emissive: new THREE.Color(color), emissiveIntensity: 1.2 } : {}) });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+
+    // The sign out front always carries stageVisual's words: FOR LEASE 0 / 120, COMING SOON, OPEN.
+    box(0.12, 1.5, 0.12, 0x3a2a35, 1.9, 0.75, 2.75);
+    const sign = label(d.signText, 2.2, 0.8, d.stage === 'open' ? '#17142a' : '#f3e4c8', d.stage === 'open' ? '#ffd27a' : '#17142a');
+    sign.position.set(1.9, 1.75, 2.82);
+    group.add(sign);
+    if (d.stage === 'vacant' || d.stage === 'pooling') {
+      box(2.0, 0.08, 0.04, 0x3a2a35, 1.9, 1.3, 2.84);
+      const fill = Math.max(0.02, Math.min(1, d.progress01));
+      box(2.0 * fill, 0.08, 0.06, 0x2f8178, 1.9 - (2.0 * (1 - fill)) / 2, 1.3, 2.86);
+    }
+    for (let i = 0; i < d.scaffoldLevel; i++) {
+      box(4.6, 0.1, 0.5, 0x8a5f42, 0, 1.15 * (i + 1), 1.95);
+    }
+    if (d.scaffoldLevel > 0) {
+      for (const x of [-2.25, 2.25]) box(0.1, 1.15 * d.scaffoldLevel + 0.5, 0.1, 0x9aa3ad, x, (1.15 * d.scaffoldLevel + 0.5) / 2, 1.95);
+    }
+    if (d.props.includes('crates')) {
+      box(0.7, 0.6, 0.7, 0xa47148, -1.6, 0.3, 2.7);
+      box(0.6, 0.5, 0.6, 0x8a5f42, -1.0, 0.25, 3.1);
+    }
+    if (d.props.includes('ladder')) box(0.5, 2.6, 0.08, 0xc89b5a, -2.0, 1.3, 2.3).rotation.x = -0.25;
+    if (d.props.includes('counter')) box(2.4, 0.95, 0.7, 0x92400e, 0, 0.48, FIRST_STREET_COUNTER.z - FIRST_STREET_STAGE.z);
+    if (d.props.includes('menu-board')) {
+      const menu = label('MENU', 0.9, 1.1, '#1f2a24', '#fff1d6');
+      menu.position.set(-1.9, 0.9, 2.9);
+      group.add(menu);
+    }
+    if (d.props.includes('lantern')) box(0.34, 0.42, 0.34, 0xffc46e, 1.0, 2.5, 2.3, true);
+
+    // What your double left while you were gone sits on a counter: 14 First's once it has one, else Mina's.
+    if (d.counterObject) {
+      const spot = d.props.includes('counter') ? FIRST_STREET_COUNTER : MINA_COUNTER;
+      const lx = spot.x - FIRST_STREET_STAGE.x;
+      const lz = spot.z - FIRST_STREET_STAGE.z;
+      const base = groundHeightAt(spot.x, spot.z) - group.position.y;
+      box(0.32, 0.22, 0.24, 0xd9a441, lx, base + spot.y + 0.11, lz, true);
+      const tag = label(d.counterObject.toUpperCase(), 1.6, 0.34, '#fff8e6', '#17142a');
+      tag.position.set(lx, base + spot.y + 0.62, lz + 0.05);
+      group.add(tag);
+    }
+  }
+
+  /** Hook 3. Sky lighting from a Chronos minute of day. The caller skips it while a sky prompt rules. */
+  public setSkyMinute(minuteOfDay: number) {
+    const phase = minuteOfDayToSkyPhase(minuteOfDay);
+    for (const id of Object.keys(this.cityClimates) as CityId[]) {
+      this.cityClimates[id] = { ...this.cityClimates[id], timeOfDay: phase };
+    }
+    this.world.cityClimates = this.cityClimates;
+    this.applyAtmosphereVisuals(false);
+    this.emitHudSnapshot();
+  }
+
   // --- "Keep Your Receipt" Parallel Dusk Universe ---
 
   private persistKeepReceipt() {
@@ -7423,12 +7598,15 @@ export class DioramaEngine {
 
       if (this.phase === 'title') {
         // Harborblock Live TV Broadcast Console: smoothly glides between channels & tracked personas
-        const tvPose = computeTvCameraPose(
-          this.homeTvChannel,
-          this.elapsed,
-          this.personaLife.getSnapshot(),
-          this.trackedPersonaSlug,
-        );
+        const tvPose =
+          this.homeTvChannel === 0 && this.ch00Focus
+            ? this.ch00ShotPose(this.ch00Focus.placeId, this.ch00Focus.actorId)
+            : computeTvCameraPose(
+                this.homeTvChannel,
+                this.elapsed,
+                this.personaLife.getSnapshot(),
+                this.trackedPersonaSlug,
+              );
         if (!this.tvCameraInitialized) {
           this.tvCameraSmoothPos.set(tvPose.posX, tvPose.posY, tvPose.posZ);
           this.tvCameraSmoothLook.set(tvPose.lookX, tvPose.lookY, tvPose.lookZ);

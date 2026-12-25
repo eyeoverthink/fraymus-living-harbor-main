@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import type { HudSnapshot } from '../game/types';
 
+import realRenderImg from '../assets/images/mina_dusk_soup_real_1798234562079.jpg';
+
 interface RealisticRenderPanelProps {
   hud: HudSnapshot;
   onClose: () => void;
 }
 
-const REAL_RENDER_SRC = '/src/assets/images/mina_dusk_soup_real_1798234562079.jpg';
+const REAL_RENDER_SRC = realRenderImg;
 
 export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud, onClose }) => {
   const [sceneName, setSceneName] = useState<string>('14first_ch00_source_v01');

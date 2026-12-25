@@ -15,6 +15,7 @@ import { MinecraftAiArenaModal } from './components/MinecraftAiArenaModal';
 import { BlenderAiStudioModal } from './components/BlenderAiStudioModal';
 import { RealisticRenderPanel } from './components/RealisticRenderPanel';
 import { AvatarFactoryModal } from './components/AvatarFactoryModal';
+import { FloatingAutonomousFeed } from './components/FloatingAutonomousFeed';
 import { KeepYourReceiptPanel } from './components/KeepYourReceiptPanel';
 import { ReturnReceiptCard } from './components/ReturnReceiptCard';
 import { FerryDeskDrop } from './components/FerryDeskDrop';
@@ -1010,6 +1011,10 @@ export default function App() {
 
       {phase === 'playing' && avatarFactoryOpen && (
         <AvatarFactoryModal hud={hud} onClose={() => setAvatarFactoryOpen(false)} />
+      )}
+
+      {phase === 'playing' && (
+        <FloatingAutonomousFeed onOpenFaceLab={() => setMinecraftArenaOpen(true)} />
       )}
 
       {phase === 'paused' && (

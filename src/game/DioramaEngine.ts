@@ -303,6 +303,7 @@ import {
   KEEP_RECEIPT_STORAGE_KEY,
   KeepYourReceiptEngine,
 } from './keepYourReceiptEngine';
+import { autonomousCityEngine, type SettlementState } from '../shared/autonomousCityLogic';
 import {
   FOURTEEN_FIRST_BASEMENT_COORDS,
   buildKeepYourReceiptModels,
@@ -527,6 +528,10 @@ export class DioramaEngine {
   private screenwriter = new ScreenwriterDirector();
   private playerScooterMesh!: THREE.Group;
 
+  // Autonomous Civilization Engine (FACE) 3D Voxel Meshes & Subscription
+  private faceVoxelGroup = new THREE.Group();
+  private faceUnsubscribe: (() => void) | null = null;
+
   // 3-Act Story Campaign, Sky Prompt Anomaly & 3D Under-Grid Subterranean Vault
   private campaign = new StoryCampaignEngine();
   private underGridRefs!: UnderGridRefs;
@@ -718,6 +723,10 @@ export class DioramaEngine {
     this.hydratePersonalPhone();
     this.initRendererAndScene();
     this.rebuildAllDynamicMeshes();
+    this.syncFaceCivilizationVoxelMeshes(autonomousCityEngine.getSnapshot());
+    this.faceUnsubscribe = autonomousCityEngine.subscribe((state) => {
+      this.syncFaceCivilizationVoxelMeshes(state);
+    });
     this.applyAtmosphereVisuals(true);
     this.tryImportHashTravelPacket();
     void this.openShelf();
@@ -744,6 +753,7 @@ export class DioramaEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
     });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
@@ -854,6 +864,7 @@ export class DioramaEngine {
       this.pickupsGroup,
       this.projectilesGroup,
       this.fxGroup,
+      this.faceVoxelGroup,
     );
 
     // Ported OpenRW DebugDraw overlay for AI road & pedestrian graph
@@ -1315,6 +1326,99 @@ export class DioramaEngine {
     this.world.marioProps.forEach((p) => this.mountMarioProp(p, false));
     this.coins.forEach((c) => this.mountCoin(c));
     this.pickups.forEach((p) => this.mountPickup(p));
+  }
+
+  public syncFaceCivilizationVoxelMeshes(state: SettlementState) {
+    while (this.faceVoxelGroup.children.length > 0) {
+      const child = this.faceVoxelGroup.children[0];
+      this.faceVoxelGroup.remove(child);
+      if ((child as THREE.Mesh).geometry) {
+        (child as THREE.Mesh).geometry.dispose();
+      }
+    }
+
+    state.projects.forEach((proj, index) => {
+      const group = new THREE.Group();
+      group.name = `face-${proj.id}`;
+
+      // Calculate cellular placement in the autonomous expansion zone
+      const baseX = -18 - (index % 3) * 6;
+      const baseZ = 14 + Math.floor(index / 3) * 6;
+
+      if (proj.category === 'residential') {
+        const bodyGeo = new THREE.BoxGeometry(3.6, 2.8, 3.6);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: proj.status === 'completed' ? 0x334155 : 0x475569,
+          roughness: 0.6,
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.set(baseX, 1.4, baseZ);
+        group.add(body);
+
+        const winGeo = new THREE.BoxGeometry(3.65, 0.7, 0.9);
+        const winMat = new THREE.MeshBasicMaterial({
+          color: proj.status === 'completed' ? 0xfbbf24 : 0x78716c,
+        });
+        const win = new THREE.Mesh(winGeo, winMat);
+        win.position.set(baseX, 1.8, baseZ);
+        group.add(win);
+
+        const roofGeo = new THREE.BoxGeometry(3.2, 0.2, 3.2);
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x059669 });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.set(baseX, 2.9, baseZ);
+        group.add(roof);
+      } else if (proj.category === 'resource') {
+        const bodyGeo = new THREE.BoxGeometry(4.2, 2.2, 3.8);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.8 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.set(baseX, 1.1, baseZ);
+        group.add(body);
+
+        const chimGeo = new THREE.CylinderGeometry(0.35, 0.45, 3.2, 8);
+        const chimMat = new THREE.MeshStandardMaterial({ color: 0x292524 });
+        const chim = new THREE.Mesh(chimGeo, chimMat);
+        chim.position.set(baseX + 1.2, 2.0, baseZ - 1.0);
+        group.add(chim);
+      } else if (proj.category === 'energy') {
+        const pylonGeo = new THREE.CylinderGeometry(0.25, 0.45, 4.0, 6);
+        const pylonMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 });
+        const pylon = new THREE.Mesh(pylonGeo, pylonMat);
+        pylon.position.set(baseX, 2.0, baseZ);
+        group.add(pylon);
+
+        const coreGeo = new THREE.SphereGeometry(0.65, 12, 12);
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.position.set(baseX, 3.8, baseZ);
+        group.add(core);
+      } else {
+        const domeGeo = new THREE.SphereGeometry(2.0, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const domeMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.75,
+          roughness: 0.2,
+        });
+        const dome = new THREE.Mesh(domeGeo, domeMat);
+        dome.position.set(baseX, 0.1, baseZ);
+        group.add(dome);
+      }
+
+      if (proj.status === 'in_progress') {
+        const scafGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.5, 4);
+        const scafMat = new THREE.MeshStandardMaterial({ color: 0xd97706 });
+        for (let dx = -1.9; dx <= 1.9; dx += 3.8) {
+          for (let dz = -1.9; dz <= 1.9; dz += 3.8) {
+            const scaf = new THREE.Mesh(scafGeo, scafMat);
+            scaf.position.set(baseX + dx, 1.75, baseZ + dz);
+            group.add(scaf);
+          }
+        }
+      }
+
+      this.faceVoxelGroup.add(group);
+    });
   }
 
   private queuePopAnim(obj: THREE.Object3D, targetScale = 1) {
@@ -7821,6 +7925,7 @@ export class DioramaEngine {
     dom.removeEventListener('pointermove', this.boundPointerMove);
     dom.removeEventListener('pointerdown', this.boundPointerDown);
     dom.removeEventListener('pointerup', this.boundPointerUp);
+    this.faceUnsubscribe?.();
     this.cinemaScreen?.dispose();
     this.keepReceiptModels?.dispose();
     this.controls.dispose();

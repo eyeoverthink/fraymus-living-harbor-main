@@ -140,6 +140,36 @@ export class AutonomousCityEngine {
       ],
       events: [
         {
+          eventId: 'evt-0001835',
+          worldId: 'fraynix-genesis',
+          tick: 720,
+          day: 1,
+          actorId: 'wendel',
+          type: 'citizen.action',
+          payload: { action: 'Walked the empty tram rails along 7th Street and paired two wool gloves.' },
+          status: 'verified',
+        },
+        {
+          eventId: 'evt-0001836',
+          worldId: 'fraynix-genesis',
+          tick: 980,
+          day: 1,
+          actorId: 'mina',
+          type: 'memory.reflection',
+          payload: { reflection: 'The dusk fog stays calm if the soup pot stays simmering.' },
+          status: 'verified',
+        },
+        {
+          eventId: 'evt-0001837',
+          worldId: 'fraynix-genesis',
+          tick: 1120,
+          day: 1,
+          actorId: 'tycho',
+          type: 'citizen.action',
+          payload: { action: 'Calibrated the copper azimuth needle for Chronos sunset observation.' },
+          status: 'verified',
+        },
+        {
           eventId: 'evt-0001838',
           worldId: 'fraynix-genesis',
           tick: 1440,
@@ -161,6 +191,26 @@ export class AutonomousCityEngine {
         },
       ],
     };
+  }
+
+  private listeners = new Set<(state: SettlementState) => void>();
+
+  public subscribe(listener: (state: SettlementState) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify() {
+    const snap = this.getSnapshot();
+    this.listeners.forEach((fn) => {
+      try {
+        fn(snap);
+      } catch (err) {
+        console.error('AutonomousCityEngine listener error', err);
+      }
+    });
   }
 
   public getSnapshot(): SettlementState {
@@ -257,7 +307,34 @@ export class AutonomousCityEngine {
       });
     }
 
-    // 7. District expansion & replication check
+    // 7. Dynamic Citizen Action
+    const ACTIONS = [
+      { actor: 'wendel', action: 'Sorted and paired 3 lost wool gloves from the 7th Street tram depot.' },
+      { actor: 'mina', action: 'Served steaming bowls of root & fish broth to cold ferry deckhands.' },
+      { actor: 'red_dawn', action: 'Surveyed north bedrock boundary; laid 32 granite foundation slabs.' },
+      { actor: 'blue_forge', action: 'Audited automated inventory ledger and reinforced turret barricade.' },
+      { actor: 'nova', action: 'Fastened timber suspension cables connecting red island to shore.' },
+      { actor: 'kepler', action: 'Regulated closed-loop water pump; checked hydroponic root health.' },
+      { actor: 'tycho', action: 'Tracked marine fog drift across the estuary at dusk.' },
+      { actor: 'eyekaughn', action: 'Composed a five-note foghorn harmonized cadence.' },
+    ];
+    const pickedAction = ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
+    this.recordEvent(pickedAction.actor, 'citizen.action', { action: pickedAction.action });
+
+    // 8. Memory Reflection
+    const REFLECTIONS = [
+      { actor: 'wendel', reflection: 'Every lost thing in the city waits a year for its owner.' },
+      { actor: 'mina', reflection: 'The dusk fog stays calm if the soup pot stays simmering.' },
+      { actor: 'pi', reflection: 'A cartoon outline around you doesn’t stop you from feeling the harbor wind.' },
+      { actor: 'nova', reflection: 'Planks across the ravine hold more than weight; they hold trust.' },
+      { actor: 'tycho', reflection: 'Chronos minuteOfDay connects the two shores through sunset light.' },
+      { actor: 'blue_forge', reflection: 'Code that defends home is the only code worth compiling.' },
+      { actor: 'red_dawn', reflection: 'A perimeter is only as strong as the neighbors inside it.' },
+    ];
+    const pickedReflection = REFLECTIONS[Math.floor(Math.random() * REFLECTIONS.length)];
+    this.recordEvent(pickedReflection.actor, 'memory.reflection', { reflection: pickedReflection.reflection });
+
+    // 9. District expansion & replication check
     if (this.state.population >= 24 && this.state.urbanCellCount === 1) {
       this.state.urbanCellCount = 2;
       this.state.activePhase = 'replication';
@@ -267,6 +344,7 @@ export class AutonomousCityEngine {
       });
     }
 
+    this.notify();
     return this.getSnapshot();
   }
 
@@ -311,6 +389,7 @@ export class AutonomousCityEngine {
 
   public resetSimulation(): SettlementState {
     this.state = this.createInitialState();
+    this.notify();
     return this.getSnapshot();
   }
 }

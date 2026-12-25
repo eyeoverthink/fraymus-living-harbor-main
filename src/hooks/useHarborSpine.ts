@@ -32,6 +32,8 @@ import { FIRST_STREET_THING_PLACE, ferryDeskKioskPlace, harborPlace } from '../s
 import { CH00_CAPTIONS, FERRY_DESK_DROP } from '../shared/keepYourReceiptCopy.ts';
 import { blueprintFromPhotoBlob, type PhotoBlueprint } from '../shared/photoBlueprint.ts';
 import type { ReturnResult } from '../shared/returnReceipt.ts';
+import { phoneTextsFor } from '../shared/harborPhone.ts';
+import { setReceiptStampSource } from '../shared/receiptStamp.ts';
 
 const SUBJECT_KEY = 'harborblock_subject_v1';
 const DIRECTOR_TICK_MS = 500;
@@ -99,11 +101,18 @@ export function useHarborSpine(
     }
   }, []);
 
+  // New ledger events tagged "phone" also arrive as texts in the existing phone thread.
   const appendEvents = useCallback((events: HarborEventInput[]) => {
     if (!events.length) return;
-    ledgerRef.current.appendMany(events);
+    const known = new Set(ledgerRef.current.events.map((e) => e.id));
+    const added = ledgerRef.current.appendMany(events).filter((e) => !known.has(e.id));
+    if (!added.length) return;
     ledgerDirty.current = true;
-  }, []);
+    const engine = engineRef.current;
+    if (engine && ledgerReady.current) {
+      for (const t of phoneTextsFor(added)) engine.receiveHarborText(t.key, t.text);
+    }
+  }, [engineRef]);
 
   const flushLedger = useCallback(() => {
     if (!ledgerReady.current || !ledgerDirty.current) return;
@@ -163,6 +172,8 @@ export function useHarborSpine(
         // Anything appended before the load finished joins the saved history.
         loaded.appendMany(ledgerRef.current.events);
         ledgerRef.current = loaded;
+        // Departing passports carry hashChain(ledger) as their receipt stamp.
+        setReceiptStampSource(() => ledgerRef.current.events);
         ledgerReady.current = true;
         runReturn(now());
       });
@@ -262,16 +273,27 @@ export function useHarborSpine(
   }, [engineRef]);
 
   /** Basement scene, beat 5: pick the shop, put credits in, stamp it. */
-  const stampShopChoice = useCallback((shopType: ShopType, shopName: string, contribution: number) => {
+  // The credits put in come out of the player's real wallet first; the ledger event shows the same amount.
+  const stampShopChoice = useCallback((shopType: ShopType, shopName: string, contribution: number): { ok: boolean; error?: string } => {
+    const engine = engineRef.current;
+    const fs = saveRef.current.firstStreet;
+    if (fs.stage !== 'vacant' && fs.stage !== 'pooling') return { ok: false, error: '14 First Street already has a shop.' };
+    const amount = Math.max(0, Math.round(contribution));
+    if (amount > 0) {
+      const cash = Math.floor(hudRef.current.cash);
+      if (!engine || !engine.spendCredits(amount)) {
+        return { ok: false, error: `You have ${cash} credits. Put in less, or just pick.` };
+      }
+    }
     const minute = now();
-    const result = chooseShop(saveRef.current.firstStreet, { shopType, shopName, playerContribution: contribution }, minute);
+    const result = chooseShop(fs, { shopType, shopName, playerContribution: amount }, minute);
     appendEvents(result.events);
     persist({ ...saveRef.current, firstStreet: result.state, lastSeenMinute: minute });
     showStreet();
     flushLedger();
-    return result.events.length > 0;
+    return { ok: true };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appendEvents, flushLedger, persist, showStreet]);
+  }, [appendEvents, engineRef, flushLedger, persist, showStreet]);
 
   /** Test hook: harbor time moves a whole day, then the return pass runs and prints its receipt. */
   const sleepUntilTomorrow = useCallback(() => {

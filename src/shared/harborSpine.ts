@@ -84,6 +84,26 @@ function labelToMinute(label: string): number {
   return h * 60 + Number(m[2]);
 }
 
+// Street-economy ledger lines are bookkeeping ("Escrow hold for show", "Studio fee for jingle").
+// CH 00 only shows people doing things, so each line becomes a plain one-liner or is left out.
+function who(account: string): string {
+  if (account === 'town') return 'The town';
+  return account.split(/[_-]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+const ORDER_WORDS: Record<string, string> = { jingle: 'a jingle', ad: 'an ad', show: 'a radio show', airtime: 'some airtime' };
+
+export function streetCaption(entry: { from: string; to: string; amount: number; reason: string }): string | null {
+  const { from, to, reason } = entry;
+  if (from === 'owner-grant' || /^Studio fee/i.test(reason)) return null;
+  const hold = /^Escrow hold for (\w+)/i.exec(reason);
+  if (hold) return from === 'town' ? null : `${who(from)} ordered ${ORDER_WORDS[hold[1]] ?? 'something'} from the studio.`;
+  if (/^Jingle delivered/i.test(reason)) return `${who(to)} finished a new jingle.`;
+  if (/^Radio host pay/i.test(reason)) return `${who(to)} got paid for hosting the radio show.`;
+  if (/^Town surplus payout/i.test(reason)) return `The town shared its spare credits with ${who(to)}.`;
+  if (from === 'held' || to === 'held') return null;
+  return `${who(from)} paid ${to === 'town' ? 'the town' : who(to)} ${entry.amount} credits.`;
+}
+
 // seenAt keeps the first minute a non-clock entry was seen, so repeat bridging appends it once.
 export function bridgeEvents(src: BridgeSources, nowMinute: number, seenAt: Map<string, number> = new Map()): HarborEventInput[] {
   const out: HarborEventInput[] = [];
@@ -98,12 +118,14 @@ export function bridgeEvents(src: BridgeSources, nowMinute: number, seenAt: Map<
   }
   for (const entry of (src.streetLedger ?? []).slice(-8)) {
     if (!(entry.amount > 0)) continue;
+    const caption = streetCaption(entry);
+    if (!caption) continue;
     const seenKey = 'street-' + entry.id;
     if (!seenAt.has(seenKey)) seenAt.set(seenKey, nowMinute);
     const minute = entry.at > 1e11 ? Math.floor((entry.at / 1000) * 0.4) : seenAt.get(seenKey)!;
     out.push({
-      minute, actorId: String(entry.from), actorName: String(entry.from), verb: 'paid',
-      placeId: 'first-street', placeName: 'First Street', caption: entry.reason || `${entry.from} paid ${entry.to}.`,
+      minute, actorId: String(entry.from), actorName: who(String(entry.from)), verb: 'paid',
+      placeId: 'first-street', placeName: 'First Street', caption,
       amount: entry.amount, priority: 2.5, motion: 0.5, tags: ['sale'],
     });
   }
@@ -114,7 +136,7 @@ export function bridgeEvents(src: BridgeSources, nowMinute: number, seenAt: Map<
       actorName: double ? 'Your double' : 'You', verb: double ? 'forged-receipt' : 'paid',
       placeId: /mina/i.test(r.shopName) ? 'mina-shop' : '14-first', placeName: r.shopName,
       caption: double ? `Your double printed a receipt at ${r.shopName}: ${r.item}.` : `You paid for ${r.item} at ${r.shopName}.`,
-      amount: r.amount, priority: double ? 3.5 : 2.5, motion: 0.4, tags: ['receipt', 'phone'], evidence: r.id,
+      amount: r.amount, priority: double ? 3.5 : 2.5, motion: 0.4, tags: double ? ['receipt', 'phone'] : ['receipt'], evidence: r.id,
     });
   }
   return out;

@@ -7,17 +7,20 @@ import type { ShopType } from '../shared/firstStreet.ts';
 // Words come from keepYourReceiptCopy.ts; the choice goes back through onStamp to the ledger.
 
 interface BasementSceneProps {
-  onStamp: (shopType: ShopType, shopName: string, contribution: number) => boolean;
+  onStamp: (shopType: ShopType, shopName: string, contribution: number) => { ok: boolean; error?: string };
   onClose: () => void;
+  /** The player's real credits: contributions they cannot cover are refused here and in the hook. */
+  cash: number;
 }
 
 type Step = { kind: 'beat'; index: number } | { kind: 'choice' } | { kind: 'stamped' };
 
-export function BasementScene({ onStamp, onClose }: BasementSceneProps) {
+export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
   const [step, setStep] = useState<Step>({ kind: 'beat', index: 0 });
   const [shopType, setShopType] = useState<ShopType | null>(null);
   const [shopName, setShopName] = useState('');
   const [contribution, setContribution] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const card = SHOP_CHOICE.cards.find((c) => c.type === shopType) ?? null;
 
@@ -134,8 +137,13 @@ export function BasementScene({ onStamp, onClose }: BasementSceneProps) {
                   type="button"
                   data-testid={`btn-kr-contribute-${c.amount}`}
                   aria-pressed={contribution === c.amount}
-                  onClick={() => setContribution(c.amount)}
-                  className={`text-left rounded-xl border p-2.5 cursor-pointer ${
+                  disabled={c.amount > cash}
+                  title={c.amount > cash ? `You have ${Math.floor(cash)} credits.` : undefined}
+                  onClick={() => {
+                    setContribution(c.amount);
+                    setError(null);
+                  }}
+                  className={`text-left rounded-xl border p-2.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     contribution === c.amount ? 'bg-teal-500/20 border-teal-400' : 'bg-[#121a2d] border-white/12 hover:bg-[#1a2640]'
                   }`}
                 >
@@ -145,6 +153,8 @@ export function BasementScene({ onStamp, onClose }: BasementSceneProps) {
               ))}
             </div>
           </div>
+          <p className="text-[11px] text-slate-400">You have {Math.floor(cash)} credits.</p>
+          {error && <p className="text-xs text-rose-300" role="alert">{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
@@ -159,7 +169,9 @@ export function BasementScene({ onStamp, onClose }: BasementSceneProps) {
               disabled={!shopType || contribution === null}
               onClick={() => {
                 if (!shopType || contribution === null) return;
-                if (onStamp(shopType, shopName, contribution)) setStep({ kind: 'stamped' });
+                const r = onStamp(shopType, shopName, contribution);
+                if (r.ok) setStep({ kind: 'stamped' });
+                else setError(r.error ?? 'That did not stamp. Try again.');
               }}
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
             >

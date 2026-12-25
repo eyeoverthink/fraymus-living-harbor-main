@@ -4135,6 +4135,23 @@ export class DioramaEngine {
     this.emitHudSnapshot();
   }
 
+  /** Pass-through: a ledger event's phone text into the existing phone thread (no logic here). */
+  public receiveHarborText(key: string, text: string) {
+    const timeLabel = this.transit.getSnapshot(this.world.atmosphere.weather).formattedTime;
+    if (!this.personalPhone.recordHarborText({ key, text, timeLabel })) return;
+    this.persistPersonalPhone();
+    this.emitHudSnapshot();
+  }
+
+  /** Pass-through: take credits from the player's wallet; false when they cannot afford it. */
+  public spendCredits(amount: number): boolean {
+    if (!Number.isFinite(amount) || amount <= 0) return amount === 0;
+    if (this.world.cash < amount) return false;
+    this.world.cash -= amount;
+    this.emitHudSnapshot();
+    return true;
+  }
+
   public markPhoneThreadRead(friendId: CastId) {
     this.personalPhone.markThreadRead(friendId);
     this.persistPersonalPhone();

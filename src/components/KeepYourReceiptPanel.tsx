@@ -31,7 +31,7 @@ interface KeepYourReceiptPanelProps {
   onExitParallelWorld: () => void;
   /** 14 First Street's stage; while vacant the basement scene leads to the shop choice. */
   firstStreetStage: Stage;
-  onStampShopChoice: (shopType: ShopType, shopName: string, contribution: number) => boolean;
+  onStampShopChoice: (shopType: ShopType, shopName: string, contribution: number) => { ok: boolean; error?: string };
 }
 
 export function KeepYourReceiptPanel({
@@ -374,7 +374,7 @@ export function KeepYourReceiptPanel({
       {/* Bottom Center: Atmospheric Story Dialogue Card */}
       <div className="flex justify-center">
         {sceneOpen ? (
-          <BasementScene onStamp={onStampShopChoice} onClose={() => setSceneOpen(false)} />
+          <BasementScene onStamp={onStampShopChoice} onClose={() => setSceneOpen(false)} cash={cash} />
         ) : kr.activeDialogue && (
           <div
             data-testid="kr-dialogue-card"

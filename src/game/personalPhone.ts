@@ -874,6 +874,36 @@ export class PersonalPhoneEngine {
   }
 
   /**
+   * A 14 First Street / harbor text from a ledger event (Mina, Pi, your double). It goes into the
+   * harbor thread (Sora, who already carries the ferry receipts) with the usual toast. The ledger
+   * event id is the message key, so a text is never delivered twice, even after a reload.
+   */
+  public recordHarborText(event: { key: string; text: string; timeLabel: string }): PhoneMessage | null {
+    const thread = this.getFriend('sora') ?? this.friends[0];
+    if (!thread || !event.text.trim()) return null;
+    const id = `m-harbor-${event.key}`;
+    if (thread.messages.some((m) => m.id === id)) return null;
+    const message: PhoneMessage = {
+      id,
+      sender: 'friend',
+      senderName: event.text.split(':')[0].slice(0, 24) || '14 First Street',
+      text: event.text,
+      timeLabel: event.timeLabel,
+    };
+    thread.messages = [...thread.messages, message].slice(-24);
+    thread.unreadCount += 1;
+    this.latestToast = {
+      id: `toast-${id}`,
+      kind: 'message',
+      fromId: thread.id,
+      title: '14 First Street',
+      preview: event.text,
+      accentHex: '#f59e0b',
+    };
+    return message;
+  }
+
+  /**
    * Lets pressing [E] board a waiting HarborCab immediately when it is pulling up.
    */
   public boardWaitingRide(): ActivePhoneRide | null {

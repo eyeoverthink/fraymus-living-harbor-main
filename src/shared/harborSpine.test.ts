@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { EventLedger } from "./eventLedger.ts";
 import { chooseShop, stageVisual } from "./firstStreet.ts";
 import { FIRST_STREET_SAVE_KEY, freshFirstStreetSave, readFirstStreetSave, writeFirstStreetSave } from "./firstStreetSave.ts";
-import { bridgeEvents, liveFirstStreetEvents, returnPass, sleepToTomorrow } from "./harborSpine.ts";
+import { bridgeEvents, liveFirstStreetEvents, returnPass, sleepToTomorrow, streetCaption } from "./harborSpine.ts";
+import { phoneTextForEvent, phoneTextsFor, MAX_TEXTS_PER_PASS } from "./harborPhone.ts";
+import { POOLING_PHONE, DOUBLE_FLIP } from "./keepYourReceiptCopy.ts";
+import { tickFirstStreet, applyOfflineDouble } from "./firstStreet.ts";
 
 describe("harbor spine wiring", () => {
   test("save round-trips and refuses junk", () => {
@@ -66,5 +69,29 @@ describe("harbor spine wiring", () => {
     assert.equal(ledger.events.length, 3);
     const pooling = chooseShop(freshFirstStreetSave(0, "x").firstStreet, { shopType: "soup-counter", shopName: "A", playerContribution: 0 }, 0).state;
     assert.equal(liveFirstStreetEvents(pooling, 50)[0].placeId, "14-first");
+  });
+  test("street bookkeeping never reaches CH 00 as raw text", () => {
+    assert.equal(streetCaption({ from: "mateo", to: "held", amount: 20, reason: "Escrow hold for show" }), "Mateo ordered a radio show from the studio.");
+    assert.equal(streetCaption({ from: "held", to: "town", amount: 5, reason: "Studio fee for radio show" }), null);
+    assert.equal(streetCaption({ from: "owner-grant", to: "town", amount: 500, reason: "Opening town treasury" }), null);
+    assert.equal(streetCaption({ from: "held", to: "nyx", amount: 8, reason: "Radio host pay" }), "Nyx got paid for hosting the radio show.");
+    const ev = bridgeEvents({ streetLedger: [{ id: 9, at: 5, from: "mateo", to: "held", amount: 20, reason: "Escrow hold for show" }, { id: 10, at: 6, from: "held", to: "town", amount: 5, reason: "Studio fee for radio show" }] }, 100);
+    assert.equal(ev.length, 1);
+    assert.ok(!/escrow|fee/i.test(ev[0].caption));
+  });
+
+  test("phone texts come from phone-tagged ledger events with the pack's copy", () => {
+    let s = chooseShop(freshFirstStreetSave(0, "t").firstStreet, { shopType: "soup-counter", shopName: "Corner Seat", playerContribution: 30 }, 0);
+    assert.equal(s.events.map(phoneTextForEvent).filter(Boolean).length, 0, "your own pick and 30 need no text back");
+    const day = tickFirstStreet(s.state, 1440 * 6, "t");
+    const texts = day.events.map(phoneTextForEvent).filter(Boolean);
+    for (const line of [POOLING_PHONE.minaPooled, POOLING_PHONE.piPooled, POOLING_PHONE.doublePooled, POOLING_PHONE.leased, POOLING_PHONE.framed, POOLING_PHONE.signed, POOLING_PHONE.open]) {
+      assert.ok(texts.includes(line), line);
+    }
+    assert.ok(phoneTextsFor(day.events).length <= MAX_TEXTS_PER_PASS);
+    const warn = applyOfflineDouble(day.state, { lastSeenMinute: 1440 * 6, nowMinute: 1440 * 9, seed: "t" });
+    assert.equal(phoneTextForEvent(warn.events[0]), `${DOUBLE_FLIP.warning} ${DOUBLE_FLIP.warningMina}`);
+    const back = returnPass({ ...freshFirstStreetSave(0, "r"), lastSeenMinute: 0 }, 100);
+    assert.ok(back.events.some((e) => phoneTextForEvent(e)?.startsWith("Unknown number: Welcome back.")));
   });
 });

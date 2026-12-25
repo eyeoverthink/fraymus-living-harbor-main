@@ -455,6 +455,20 @@ export function TitleOverlay({
 
           {/* Primary Entry Actions */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 lg:border-l lg:border-white/10 lg:pl-5">
+            {hud.homeTv.channel === 0 && (
+              <button
+                type="button"
+                data-testid="btn-step-off-ferry"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onStart();
+                }}
+                className="px-6 py-3.5 rounded-xl bg-teal-400 hover:bg-teal-300 active:scale-[0.98] text-slate-950 font-display font-bold text-base tracking-tight shadow-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Step off the ferry
+              </button>
+            )}
+
             <button
               type="button"
               data-start="true"

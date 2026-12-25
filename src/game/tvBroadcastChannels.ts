@@ -37,6 +37,18 @@ export const HOME_TV_CHANNELS: readonly HomeTvChannelSpec[] = [
     orbitSpeed: 0.12,
   },
   {
+    channel: 0,
+    code: 'CH 00',
+    name: 'Living Harbor',
+    programTitle: 'Chronos Harbor Auto-Director Feed',
+    tagline: 'Automated cinematic focus across live ledger events, ferry arrivals, and waterfront life.',
+    district: 'Living Harbor & Ferry Slip',
+    cameraPos: { x: 0, y: 10, z: 25 },
+    lookAt: { x: 0, y: 2, z: 0 },
+    orbitRadius: 8.0,
+    orbitSpeed: 0.15,
+  },
+  {
     channel: 1,
     code: 'CH 01',
     name: 'Harbor Live',

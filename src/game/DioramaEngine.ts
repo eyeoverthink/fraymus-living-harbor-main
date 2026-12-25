@@ -18,6 +18,7 @@ import type {
   SelectedEntityInfo,
   ShopEntity,
   ShopKind,
+  TimeOfDay,
   TreeEntity,
   TreeKind,
   WorldAtmosphere,
@@ -2696,6 +2697,37 @@ export class DioramaEngine {
     this.controls.target.set(this.playerPos.x, this.playerPos.y + 1.2, this.playerPos.z);
     this.applyAtmosphereVisuals(false);
     this.emitHudSnapshot();
+  }
+
+  public focusCamera(placeId: string, actorId?: string) {
+    if (actorId) {
+      try {
+        this.focusCastMember(actorId as CastId);
+      } catch {
+        this.teleportToLocation('ferry_pier');
+      }
+    } else if (placeId === 'ferry_slip' || placeId === 'ferry_pier') {
+      this.teleportToLocation('ferry_pier');
+    } else if (placeId === '14_first_street' || placeId === 'first_street') {
+      this.teleportToLocation('cast_plaza');
+    } else {
+      this.teleportToLocation('boardwalk');
+    }
+  }
+
+  public renderStageVisual(descriptor: { stage: string; signText?: string }) {
+    (this as any)._firstStreetStageVisual = descriptor;
+  }
+
+  public setSkyMinute(minuteOfDay: number) {
+    const hour = (minuteOfDay / 60) % 24;
+    let tod: TimeOfDay = 'day';
+    if (hour >= 5 && hour < 8) tod = 'dawn';
+    else if (hour >= 8 && hour < 18) tod = 'day';
+    else if (hour >= 18 && hour < 20) tod = 'sunset';
+    else tod = 'night';
+    this.world.atmosphere.timeOfDay = tod;
+    this.targetClockHours = hour;
   }
 
   public decryptUnderGridTerminal(terminalId: UnderGridTerminal['id']) {

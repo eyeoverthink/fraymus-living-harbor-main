@@ -38,7 +38,7 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
     >
       <div className="flex items-center justify-between gap-2">
         <div className="text-[11px] font-mono-num font-bold tracking-wide text-rose-300">
-          {step.kind === 'beat' ? `14 FIRST STREET · ${step.index + 1} / ${BASEMENT_SCENE.length}` : SHOP_CHOICE.eyebrow}
+          {step.kind === 'beat' ? '14 FIRST STREET, BASEMENT' : SHOP_CHOICE.eyebrow}
         </div>
         <button
           type="button"
@@ -63,7 +63,10 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
                 <p key={line} className="text-xs sm:text-sm text-slate-100 leading-relaxed">{line}</p>
               ))}
             </div>
-            <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <span className="mr-auto text-[10px] font-mono-num text-slate-500" data-testid="kr-beat-counter">
+                {step.index + 1} of {BASEMENT_SCENE.length}
+              </span>
               {beat.choices.map((choice, i) => {
                 const type = last ? SHOP_CHOICE.cards[i]?.type : undefined;
                 return (

@@ -31,6 +31,8 @@ interface TitleOverlayProps {
   onJoinStudyGroup: (slug: PersonaSlug) => void;
   onContributeMutualAid: (slug: PersonaSlug) => void;
   onToggleTvAudio: () => void;
+  /** CH 00 Living Harbor: the director's caption and the way in. Both stay visible while the rest fades. */
+  ch00?: { caption: string; placeName: string; hudAlpha: number; onStepOff: () => void };
 }
 
 export function TitleOverlay({
@@ -46,6 +48,7 @@ export function TitleOverlay({
   onJoinStudyGroup,
   onContributeMutualAid,
   onToggleTvAudio,
+  ch00,
 }: TitleOverlayProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -71,7 +74,7 @@ export function TitleOverlay({
       } else if (e.key === 'ArrowLeft' || e.key === '[') {
         e.preventDefault();
         onStepChannel(-1);
-      } else if (e.key >= '1' && e.key <= '7') {
+      } else if (e.key >= '0' && e.key <= '8') {
         onSelectChannel(Number(e.key) as HomeTvChannelNumber);
       }
     };
@@ -83,13 +86,49 @@ export function TitleOverlay({
     hud.commonwealth.radioStations.find((s) => s.id === hud.commonwealth.activeRadioId) ??
     hud.commonwealth.radioStations[0];
 
+  // On CH 00 the chrome fades after 12 s without input (hudOpacity); caption and Step off do not.
+  const onCh00 = hud.homeTv.channel === 0 && !!ch00;
+  const chromeAlpha = onCh00 ? ch00!.hudAlpha : 1;
+  const chromeStyle = {
+    opacity: chromeAlpha,
+    transition: 'opacity 300ms linear',
+    ...(chromeAlpha === 0 ? { pointerEvents: 'none' as const } : {}),
+  };
+
   return (
     <div
       className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6"
       data-testid="home-tv-overlay"
     >
+      {onCh00 && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 bottom-[clamp(9rem,26vh,15rem)] z-30 pointer-events-none flex flex-col items-center gap-3 w-[min(92vw,640px)]"
+          data-testid="ch00-lower-third"
+        >
+          <p
+            className="pointer-events-none text-center bg-[#09101d]/80 backdrop-blur-sm border border-white/12 rounded-xl px-4 py-2.5 text-sm sm:text-base text-white shadow-xl"
+            data-testid="ch00-caption"
+            aria-live="polite"
+          >
+            <span className="font-mono-num text-amber-300 text-xs mr-2">CH 00 · {ch00!.placeName}</span>
+            {ch00!.caption}
+          </p>
+          <button
+            type="button"
+            data-testid="btn-ch00-step-off"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              ch00!.onStepOff();
+            }}
+            className="pointer-events-auto px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-display font-bold text-sm sm:text-base tracking-tight shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+          >
+            Step off the ferry
+          </button>
+        </div>
+      )}
+
       {/* Top Broadcast Bar: Corner Channel Bug (Left) & Audio / People Guide Controls (Right) */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4" style={chromeStyle}>
         <div className="pointer-events-auto bg-[#09101d]/88 backdrop-blur-sm border border-white/14 rounded-xl px-4 py-3 shadow-xl max-w-md">
           <div className="flex items-center gap-2 text-xs font-mono-num text-amber-300 tabular-nums">
             <span className="font-semibold" data-testid="tv-channel-code">
@@ -146,7 +185,7 @@ export function TitleOverlay({
       </div>
 
       {/* Middle Zone: Unobstructed 3D Live Broadcast on Left/Center + Optional Right Resident Life Guide */}
-      <div className="flex-1 flex items-center justify-end my-3 min-h-0">
+      <div className="flex-1 flex items-center justify-end my-3 min-h-0" style={chromeStyle}>
         {guideOpen && trackedPersona && (
           <aside
             data-testid="tv-persona-guide"
@@ -337,7 +376,10 @@ export function TitleOverlay({
       </div>
 
       {/* Bottom Broadcast Deck: Live Lower-Third Program Info + Channel Switcher + Enter World CTA */}
-      <div className="pointer-events-auto w-full bg-[#09101d]/90 backdrop-blur-md border border-white/14 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xl">
+      <div
+        className="pointer-events-auto w-full bg-[#09101d]/90 backdrop-blur-md border border-white/14 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xl"
+        style={chromeStyle}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Program Lower-Third + Channel Remote */}
           <div className="min-w-0 flex-1 space-y-2.5">

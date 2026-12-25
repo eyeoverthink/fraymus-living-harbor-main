@@ -105,6 +105,8 @@ interface GameHudProps {
   onDismissPhoneToast: () => void;
   onSkipPhoneRide: () => void;
   onOpenPassportTerminal: () => void;
+  /** Ferry Desk photo drop at Pier 1: a photo becomes a CH 08 kiosk. */
+  onOpenFerryDesk?: () => void;
   onOpenPersonaLife: () => void;
 }
 
@@ -180,6 +182,7 @@ export function GameHud({
   onDismissPhoneToast,
   onSkipPhoneRide,
   onOpenPassportTerminal,
+  onOpenFerryDesk,
   onOpenPersonaLife,
 }: GameHudProps) {
   const [promptText, setPromptText] = useState('');
@@ -754,6 +757,19 @@ export function GameHud({
               >
                 Cross-World Ferry Passport ($4 CR) [E]
               </button>
+              {onOpenFerryDesk && (
+                <button
+                  type="button"
+                  data-testid="btn-pier-ferry-desk"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onOpenFerryDesk();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#0b1322]/96 hover:bg-[#13223a] border border-teal-400/55 text-teal-200 font-display font-bold text-[11px] shadow-lg cursor-pointer"
+                >
+                  Ferry Desk: stamp a photo
+                </button>
+              )}
             </div>
           </div>
         )}

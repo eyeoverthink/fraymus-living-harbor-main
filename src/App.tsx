@@ -12,6 +12,9 @@ import { FrayPhoneDrawer, type MainPhoneTab } from './components/FrayPhoneDrawer
 import { WorkstationModal, type WorkstationTabId } from './components/WorkstationModal';
 import { PersonaLifeModal } from './components/PersonaLifeModal';
 import { KeepYourReceiptPanel } from './components/KeepYourReceiptPanel';
+import { ReturnReceiptCard } from './components/ReturnReceiptCard';
+import { FerryDeskDrop } from './components/FerryDeskDrop';
+import { useHarborSpine } from './hooks/useHarborSpine';
 import { StreetEconomy } from './game/streetEconomy';
 import { FIRST_STREET_REELS } from './game/firstStreetCore';
 import { CityCoordinator, centisecondToSampleIndex } from './game/fraymusSuites';
@@ -48,7 +51,7 @@ _initTransitEngine.setWorldMirrorFlags(
 const _initTransit = _initTransitEngine.getSnapshot('clear');
 const _initPhone = new PersonalPhoneEngine().getSnapshot();
 const _initPersonaLife = new PersonaLifeEngine().getSnapshot();
-const _initTvPose = computeTvCameraPose(1, 0, _initPersonaLife, 'tamsin-wrey');
+const _initTvPose = computeTvCameraPose(0, 0, _initPersonaLife, 'tamsin-wrey');
 const _initKeepReceipt = new KeepYourReceiptEngine().getSnapshot();
 
 const INITIAL_HUD: HudSnapshot = {
@@ -151,7 +154,7 @@ const INITIAL_HUD: HudSnapshot = {
   sceneOps: { revision: 0, history: [] },
   personaLife: _initPersonaLife,
   homeTv: {
-    channel: 1,
+    channel: 0,
     trackedPersonaSlug: 'tamsin-wrey',
     bannerHeadline: _initTvPose.bannerHeadline,
     bannerSubline: _initTvPose.bannerSubline,
@@ -185,6 +188,7 @@ export default function App() {
   const [workstationOpen, setWorkstationOpen] = useState(false);
   const [workstationTab, setWorkstationTab] = useState<WorkstationTabId>('places');
   const [personaLifeOpen, setPersonaLifeOpen] = useState(false);
+  const [ferryDesk, setFerryDesk] = useState<{ open: boolean; file: File | null }>({ open: false, file: null });
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -237,6 +241,16 @@ export default function App() {
       engineRef.current = null;
     };
   }, []);
+
+  // All-3 spine: ledger, CH 00 director, 14 First Street, return receipt, Chronos sky, Ferry Desk.
+  // Declared after the engine mounts so its first effects find engineRef filled.
+  const spine = useHarborSpine(engineRef, { hud, phase, visitorId: visitor?.id ?? null });
+
+  const handleStepOffFerry = () => {
+    spine.ch00.onStepOff();
+    setPlayMode('roam');
+    setPhase('playing');
+  };
 
   // Global keyboard shortcuts (Title Enter/Space, Pause Esc/P, Mute M, Focus Prompt /, Collapse H)
   useEffect(() => {
@@ -379,9 +393,10 @@ export default function App() {
       studioModalOpen ||
       quickTripOpen ||
       glbModalOpen ||
-      personaLifeOpen;
+      personaLifeOpen ||
+      ferryDesk.open;
     engineRef.current?.setUiOverlayBlocked(blocked);
-  }, [frayPhoneOpen, workstationOpen, studioModalOpen, quickTripOpen, glbModalOpen, personaLifeOpen]);
+  }, [frayPhoneOpen, workstationOpen, studioModalOpen, quickTripOpen, glbModalOpen, personaLifeOpen, ferryDesk.open]);
 
   const handleStart = () => {
     engineRef.current?.startActOne();
@@ -462,6 +477,11 @@ export default function App() {
     e.preventDefault();
     if (phase !== 'playing') return;
     const file = e.dataTransfer.files?.[0];
+    // A photo dropped on the city goes to the Ferry Desk; it is read there and never kept.
+    if (file && file.type.startsWith('image/')) {
+      setFerryDesk({ open: true, file });
+      return;
+    }
     if (file && /\.json$/i.test(file.name)) {
       setDropError(null);
       void handleImportGlb(file, 'prop', false).catch((err) => {
@@ -518,6 +538,7 @@ export default function App() {
           onJoinStudyGroup={(slug) => engineRef.current?.joinPersonaStudyGroup(slug)}
           onContributeMutualAid={(slug) => engineRef.current?.contributePersonaMutualAid(slug)}
           onToggleTvAudio={() => engineRef.current?.toggleHomeTvAudio()}
+          ch00={{ ...spine.ch00, onStepOff: handleStepOffFerry }}
         />
       )}
 
@@ -532,7 +553,12 @@ export default function App() {
           onInspectWall={() => engineRef.current?.inspectReceiptWall()}
           onExitBasement={() => engineRef.current?.exit14FirstStreetBasement()}
           onConfrontCartoonYou={() => engineRef.current?.confrontCartoonYou()}
-          onSimulateTomorrow={() => engineRef.current?.simulateKeepReceiptAway()}
+          onSimulateTomorrow={() => {
+            engineRef.current?.simulateKeepReceiptAway();
+            spine.sleepUntilTomorrow();
+          }}
+          firstStreetStage={spine.firstStreet.stage}
+          onStampShopChoice={spine.stampShopChoice}
           onDismissDialogue={() => engineRef.current?.dismissKeepReceiptDialogue()}
           onRenameNewcomer={(name) => engineRef.current?.setKeepReceiptNewcomerName(name)}
           onExitParallelWorld={() => engineRef.current?.exitKeepYourReceiptWorld()}
@@ -551,9 +577,16 @@ export default function App() {
           onToggleDock={() => setDockCollapsed((c) => !c)}
           onModeChange={handleModeChange}
           onToolSelect={handleToolSelect}
-          onSubmitPrompt={(text) => engineRef.current?.applyWorldPrompt(text)}
+          onSubmitPrompt={(text) => {
+            spine.lockSky();
+            engineRef.current?.applyWorldPrompt(text);
+          }}
+          onOpenFerryDesk={() => setFerryDesk({ open: true, file: null })}
           onPreviewPromptOps={(text) => engineRef.current?.previewSkyPromptOps(text)}
-          onApplyPromptOps={(plan) => engineRef.current?.applySkyPromptOps(plan)}
+          onApplyPromptOps={(plan) => {
+            spine.lockSky();
+            return engineRef.current?.applySkyPromptOps(plan);
+          }}
           onSave={handleSave}
           onToggleMute={() => setMuted(engineRef.current?.toggleMute() ?? false)}
           onPause={() => {
@@ -713,12 +746,15 @@ export default function App() {
           onExportPropGlb={async (kind) => engineRef.current?.exportProceduralPropGlb(kind)}
           onOpenGlbModal={() => setGlbModalOpen(true)}
           onPreviewPromptOps={(prompt) => engineRef.current?.previewSkyPromptOps(prompt)}
-          onApplyPromptOps={(plan, replayed) =>
-            engineRef.current?.applySkyPromptOps(plan, replayed) ?? {
-              ok: false,
-              error: 'Engine unavailable',
-            }
-          }
+          onApplyPromptOps={(plan, replayed) => {
+            spine.lockSky();
+            return (
+              engineRef.current?.applySkyPromptOps(plan, replayed) ?? {
+                ok: false,
+                error: 'Engine unavailable',
+              }
+            );
+          }}
           onClose={() => setWorkstationOpen(false)}
         />
       )}
@@ -945,6 +981,17 @@ export default function App() {
             engineRef.current?.setPhase('title');
             setPhase('title');
           }}
+        />
+      )}
+
+      {spine.receipt && <ReturnReceiptCard receipt={spine.receipt} onClose={spine.dismissReceipt} />}
+
+      {ferryDesk.open && (
+        <FerryDeskDrop
+          initialFile={ferryDesk.file}
+          readPhoto={spine.readPhoto}
+          stampBlueprint={spine.stampBlueprint}
+          onClose={() => setFerryDesk({ open: false, file: null })}
         />
       )}
     </main>

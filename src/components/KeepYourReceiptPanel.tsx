@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   DoorOpen,
@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import type { KeepYourReceiptSnapshot } from '../game/keepYourReceiptEngine';
+import type { ShopType, Stage } from '../shared/firstStreet.ts';
+import { BasementScene } from './BasementScene';
 
 interface KeepYourReceiptPanelProps {
   kr: KeepYourReceiptSnapshot;
@@ -27,6 +29,9 @@ interface KeepYourReceiptPanelProps {
   onDismissDialogue: () => void;
   onRenameNewcomer: (name: string) => void;
   onExitParallelWorld: () => void;
+  /** 14 First Street's stage; while vacant the basement scene leads to the shop choice. */
+  firstStreetStage: Stage;
+  onStampShopChoice: (shopType: ShopType, shopName: string, contribution: number) => boolean;
 }
 
 export function KeepYourReceiptPanel({
@@ -43,7 +48,15 @@ export function KeepYourReceiptPanel({
   onDismissDialogue,
   onRenameNewcomer,
   onExitParallelWorld,
+  firstStreetStage,
+  onStampShopChoice,
 }: KeepYourReceiptPanelProps) {
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const leaseOpen = firstStreetStage === 'vacant';
+  // The first time the player reaches the basement while 14 First is still for lease, the scene plays.
+  useEffect(() => {
+    if (kr.inBasement && leaseOpen) setSceneOpen(true);
+  }, [kr.inBasement, leaseOpen]);
   const [receiptBookOpen, setReceiptBookOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(kr.newcomerName);
@@ -180,6 +193,17 @@ export function KeepYourReceiptPanel({
                   <Eye className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Inspect Receipt Wall</span>
                 </button>
+                {leaseOpen && (
+                  <button
+                    type="button"
+                    data-testid="btn-kr-basement-scene"
+                    onClick={() => setSceneOpen(true)}
+                    className="col-span-2 px-2.5 py-2 rounded-xl border bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400 text-left text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Receipt className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Somebody kept your receipts. Pick the shop.</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="btn-kr-exit-basement"
@@ -349,7 +373,9 @@ export function KeepYourReceiptPanel({
 
       {/* Bottom Center: Atmospheric Story Dialogue Card */}
       <div className="flex justify-center">
-        {kr.activeDialogue && (
+        {sceneOpen ? (
+          <BasementScene onStamp={onStampShopChoice} onClose={() => setSceneOpen(false)} />
+        ) : kr.activeDialogue && (
           <div
             data-testid="kr-dialogue-card"
             className="pointer-events-auto w-full max-w-2xl bg-[#0a0d17]/94 backdrop-blur-md border border-white/18 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-2.5"

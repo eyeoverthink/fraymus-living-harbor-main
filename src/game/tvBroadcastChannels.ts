@@ -22,20 +22,6 @@ export interface HomeTvChannelSpec {
 }
 
 export const HOME_TV_CHANNELS: readonly HomeTvChannelSpec[] = [
-  // CH 00 is the default landing: the director picks focal events from the ledger and
-  // DioramaEngine.focusCamera frames them. This pose is only the fallback before the first shot.
-  {
-    channel: 0,
-    code: 'CH 00',
-    name: 'Living Harbor',
-    programTitle: 'Living Harbor · Whatever Is Happening Now',
-    tagline: 'No orbit, no script. The camera goes where the harbor is busy.',
-    district: 'Harborblock, live',
-    cameraPos: { x: 30.5, y: 7.4, z: 15.5 },
-    lookAt: { x: 22.6, y: 2.0, z: 5.2 },
-    orbitRadius: 2.0,
-    orbitSpeed: 0.12,
-  },
   {
     channel: 0,
     code: 'CH 00',

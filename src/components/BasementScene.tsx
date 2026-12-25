@@ -59,8 +59,8 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
               {beat.caption}
             </h2>
             <div className="space-y-1.5">
-              {beat.lines.map((line) => (
-                <p key={line} className="text-xs sm:text-sm text-slate-100 leading-relaxed">{line}</p>
+              {beat.lines.map((line, i) => (
+                <p key={i} className="text-xs sm:text-sm text-slate-100 leading-relaxed">{line}</p>
               ))}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -71,7 +71,7 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
                 const type = last ? SHOP_CHOICE.cards[i]?.type : undefined;
                 return (
                   <button
-                    key={choice}
+                    key={i}
                     type="button"
                     data-testid={`btn-kr-beat-choice-${i}`}
                     onClick={() => (type ? pickCard(type as ShopType) : setStep({ kind: 'beat', index: step.index + 1 }))}
@@ -189,8 +189,8 @@ export function BasementScene({ onStamp, onClose, cash }: BasementSceneProps) {
         <>
           <h2 className="font-display text-base font-bold text-white">{SHOP_CHOICE.afterChoice}</h2>
           <div className="space-y-1.5">
-            {AFTER_STAMP.map((line) => (
-              <p key={line} className="text-xs sm:text-sm text-slate-100">{line}</p>
+            {AFTER_STAMP.map((line, i) => (
+              <p key={i} className="text-xs sm:text-sm text-slate-100">{line}</p>
             ))}
           </div>
           <div className="flex justify-end">

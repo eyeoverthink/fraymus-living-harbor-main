@@ -15,6 +15,7 @@ import { timeOfDayAt } from '../shared/passport.ts';
 import { PASSPORT_COPY, passportStamp, verifyPassportPacket } from '../shared/passportStamp.ts';
 import { chronosAbsoluteMinute } from '../shared/eventLedger.ts';
 import { currentReceiptStamp } from '../shared/receiptStamp.ts';
+import { PersistentNonceSet } from '../shared/passportNonces.ts';
 
 // Player copy for every arrival: no money ever crosses a passport.
 export const PASSPORT_ARRIVAL_COPY = PASSPORT_COPY;
@@ -841,7 +842,7 @@ export class DuetBoardwalkEngine {
   private lastImportedHolder: string | null = null;
   private lastImportedDeclaredCredits: number | null = null;
   // Nonces of stamped passports that already arrived here; a second arrival is a replay.
-  public readonly seenPassportNonces = new Set<string>();
+  public readonly seenPassportNonces: Set<string> = new PersistentNonceSet();
   private lastImportedSkills: CrossWorldSkills | null = null;
   private lastImportedDoor: string | null = null;
   private lastImportedBack: string | null = null;

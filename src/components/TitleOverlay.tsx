@@ -92,7 +92,9 @@ export function TitleOverlay({
   const chromeStyle = {
     opacity: chromeAlpha,
     transition: 'opacity 300ms linear',
-    ...(chromeAlpha === 0 ? { pointerEvents: 'none' as const } : {}),
+    // Faded-out chrome must not take clicks. pointer-events on the wrapper is not enough, because the
+    // children set pointer-events-auto; visibility hidden is inherited and removes them from hit testing.
+    ...(chromeAlpha === 0 ? { visibility: 'hidden' as const } : {}),
   };
 
   return (

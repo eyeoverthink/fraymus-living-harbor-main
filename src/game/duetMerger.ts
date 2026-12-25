@@ -12,7 +12,9 @@
 
 import type { TimeOfDay, WeatherType } from './types.ts';
 import { timeOfDayAt } from '../shared/passport.ts';
-import { PASSPORT_COPY, verifyPassportPacket } from '../shared/passportStamp.ts';
+import { PASSPORT_COPY, passportStamp, verifyPassportPacket } from '../shared/passportStamp.ts';
+import { chronosAbsoluteMinute } from '../shared/eventLedger.ts';
+import { currentReceiptStamp } from '../shared/receiptStamp.ts';
 
 // Player copy for every arrival: no money ever crosses a passport.
 export const PASSPORT_ARRIVAL_COPY = PASSPORT_COPY;
@@ -115,6 +117,13 @@ export interface CommonwealthTravelPacket {
   ferryAccount?: string;
   passportId?: string;
   travelId?: string;
+  // Departure stamp (fraymus-passport-v1 stamp seam): who, when in Chronos minutes, a one-time nonce,
+  // the stamp over those three, and the receipt stamp (hashChain of this harbor's ledger).
+  subject?: string;
+  issuedMinute?: number;
+  nonce?: string;
+  stamp?: string;
+  receiptStamp?: string;
   timestampIso: string;
 }
 
@@ -544,6 +553,10 @@ function buildCanonicalWirePayload(packet: CommonwealthTravelPacket): Record<str
     installedApps: packet.installedApps,
     farePaid: packet.farePaid ?? CROSSING_FERRY_FARE,
     ferryAccount: packet.ferryAccount ?? CANONICAL_FERRY_ACCOUNT,
+    ...(packet.issuedMinute !== undefined && packet.nonce && packet.stamp
+      ? { subject: packet.subject ?? id, issuedMinute: packet.issuedMinute, nonce: packet.nonce, stamp: packet.stamp }
+      : {}),
+    ...(packet.receiptStamp ? { receiptStamp: packet.receiptStamp } : {}),
     timestampIso: packet.timestampIso,
   };
 }
@@ -741,6 +754,7 @@ export function decodeTravelPacketHash(
     'issuedMinute',
     'nonce',
     'stamp',
+    'receiptStamp',
   ]);
   const extraFields: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(body)) {
@@ -767,6 +781,7 @@ export function decodeTravelPacketHash(
     walletCredits: 0,
     credits: 0,
     declaredCreditsUnverified: true,
+    ...(typeof body.receiptStamp === 'string' ? { receiptStamp: body.receiptStamp.slice(0, 64) } : {}),
     glowingShells: Math.max(
       0,
       Math.round(typeof body.glowingShells === 'number' && Number.isFinite(body.glowingShells) ? body.glowingShells : 0),
@@ -1078,6 +1093,8 @@ export class DuetBoardwalkEngine {
     trip?: Record<string, unknown> | string;
     extraFields?: Record<string, unknown>;
     freeTransitActive?: boolean;
+    issuedMinute?: number;
+    receiptStamp?: string;
   }): {
     ok: boolean;
     idempotentReplay?: boolean;
@@ -1144,9 +1161,16 @@ export class DuetBoardwalkEngine {
     const safeBack = localPassportReturnUrl(input.backUrl) ?? undefined;
     const previousHash = this.lastTravelPacketHash;
     const previousPassportHash = this.lastPassportHash;
+    // Stamp the departure: the travelId is this trip's one-time nonce.
+    const issuedMinute = input.issuedMinute ?? chronosAbsoluteMinute(Date.now());
     const { packet, hash, passportHash } = this.createTravelPacket({
       id: passportId,
       passportId,
+      subject: passportId,
+      issuedMinute,
+      nonce: travelId,
+      stamp: passportStamp(passportId, issuedMinute, travelId),
+      receiptStamp: input.receiptStamp ?? currentReceiptStamp(),
       travelId,
       destinationWorld: input.destinationWorld,
       holderName,

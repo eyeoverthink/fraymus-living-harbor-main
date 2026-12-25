@@ -440,4 +440,33 @@ describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World
     assert.equal(decodeTravelPacketHash(encodePassport(stamped), { seenNonces: seen }), null, 'replayed nonce rejected');
     assert.equal(decodeTravelPacketHash(encodePassport({ ...stamped, nonce: 'n-2' }), { seenNonces: new Set() }), null, 'tampered stamp rejected');
   });
+  it('stamps departures: issuedMinute, nonce, stamp, receipt stamp; round trip passes, tamper and replay fail, sail home works', () => {
+    const duet = new DuetBoardwalkEngine();
+    duet.registerApprovedDestination('fraymus_city', 'https://fraymus-city.example/');
+    const out = duet.departOnCrossWorldFerry({
+      destinationWorld: 'fraymus_city', holderName: 'Stamp Tester', playerCash: 50, glowingShells: 0,
+      timeOfDay: 'day', weather: 'clear', minuteOfDay: 600, actNumber: 1, skyEntropyLevel: 10, installedApps: [],
+      issuedMinute: 123456, receiptStamp: 'abc12345',
+    });
+    assert.equal(out.ok, true);
+    const wire = decodePassport(out.passportHash!)!;
+    assert.equal(wire.issuedMinute, 123456);
+    assert.equal(wire.nonce, out.receipt!.travelId);
+    assert.equal(wire.subject, out.receipt!.passportId);
+    assert.equal(wire.stamp, passportStamp(String(wire.subject), 123456, String(wire.nonce)));
+    assert.equal(wire.receiptStamp, 'abc12345');
+    assert.equal(wire.credits, 0);
+    assert.equal(wire.walletCredits, 0);
+
+    // Sail home: the stamped passport arrives back once, and only once.
+    const seen = new Set<string>();
+    const home = decodeTravelPacketHash(out.passportHash!, { seenNonces: seen });
+    assert.ok(home, 'stamped departure passes verifyPassportPacket on arrival');
+    assert.equal(home!.walletCredits, 0);
+    assert.equal(home!.credits, 0);
+    assert.equal(home!.receiptStamp, 'abc12345');
+    assert.equal(decodeTravelPacketHash(out.passportHash!, { seenNonces: seen }), null, 'replayed nonce rejected');
+    const tampered = encodePassport({ ...wire, issuedMinute: 123457 });
+    assert.equal(decodeTravelPacketHash(tampered, { seenNonces: new Set() }), null, 'tampered stamp rejected');
+  });
 });

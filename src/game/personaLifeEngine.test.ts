@@ -83,10 +83,12 @@ describe('Turning-20 Persona Life, Schedules, Emotion & Mutual-Aid Socialism Eng
     assert.equal(deriveEmotionLabel(70, 65, 74, 30, 'flatpack_move_in'), 'Supported');
   });
 
-  it('steps through all 7 Home TV channels cleanly and locks Channel 6 onto the tracked persona', () => {
-    assert.equal(HOME_TV_CHANNELS.length, 7);
-    assert.equal(stepTvChannel(1, -1), 7);
-    assert.equal(stepTvChannel(7, 1), 1);
+  it('steps through all 9 Home TV channels (CH 00 Living Harbor to CH 08) and locks Channel 6 onto the tracked persona', () => {
+    // CH 08 Nordic Fjord (already on main) and CH 00 Living Harbor (All-3 landing) make nine.
+    assert.equal(HOME_TV_CHANNELS.length, 9);
+    assert.equal(stepTvChannel(0, -1), 8);
+    assert.equal(stepTvChannel(8, 1), 0);
+    assert.equal(stepTvChannel(1, -1), 0);
 
     const engine = new PersonaLifeEngine(13 * 60 + 30);
     const snap = engine.getSnapshot();

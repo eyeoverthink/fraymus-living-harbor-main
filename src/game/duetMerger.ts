@@ -31,7 +31,11 @@ export type CrossWorldId =
   | 'harborblock_bay'
   | 'mainland_metropolis'
   | 'fraymus_city'
-  | 'fraymus_street';
+  | 'fraymus_street'
+  | 'the_new_land'
+  | 'ouroboros_city'
+  // A traveler from a world this harbor does not know yet. Never a ferry destination.
+  | 'unknown_world';
 
 export const DUET_TRAVEL_STORAGE_KEY = 'harborblock_duet_travel_packet_v1';
 export const CROSSING_FERRY_FARE = 4;
@@ -220,6 +224,8 @@ const VALID_DESTINATION_IDS = new Set<CrossWorldId>([
   'mainland_metropolis',
   'fraymus_city',
   'fraymus_street',
+  'the_new_land',
+  'ouroboros_city',
 ]);
 
 const DEFAULT_DESTINATION_LABELS: Record<CrossWorldId, string> = {
@@ -227,6 +233,9 @@ const DEFAULT_DESTINATION_LABELS: Record<CrossWorldId, string> = {
   fraymus_city: 'Fraymus City',
   fraymus_street: 'First Street',
   mainland_metropolis: 'Mainland Metropolis',
+  the_new_land: 'The New Land',
+  ouroboros_city: 'Ouroboros City',
+  unknown_world: 'Another world',
 };
 
 /**
@@ -337,17 +346,23 @@ export function isPointOnBoardwalkPier(x: number, z: number): boolean {
   );
 }
 
+// Where a traveler came from. A world this harbor does not know arrives as 'unknown_world',
+// not as Harborblock Bay, so a stranger is never mistaken for a local.
 function normalizeOriginWorld(val: unknown): CrossWorldId {
-  if (typeof val !== 'string') return 'harborblock_bay';
+  if (typeof val !== 'string') return 'unknown_world';
   const low = val.trim().toLowerCase();
+  const flat = low.replace(/[^a-z0-9]/g, '');
   if (low.includes('mainland')) return 'mainland_metropolis';
   if (low.includes('street') || low.includes('first_street') || low.includes('first-street')) {
     return 'fraymus_street';
   }
+  if (flat.includes('newland')) return 'the_new_land';
+  if (flat.startsWith('ouroboros')) return 'ouroboros_city';
   if (low.includes('fraymus') || low.includes('open-world') || low.includes('open_world')) {
     return 'fraymus_city';
   }
-  return 'harborblock_bay';
+  if (flat.startsWith('harbor')) return 'harborblock_bay';
+  return 'unknown_world';
 }
 
 function normalizeWeather(val: unknown): WeatherType {

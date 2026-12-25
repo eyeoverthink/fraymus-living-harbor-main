@@ -469,4 +469,21 @@ describe('DuetMerger — Boardwalk Carnival, Riverboat Moving Deck & Cross-World
     const tampered = encodePassport({ ...wire, issuedMinute: 123457 });
     assert.equal(decodeTravelPacketHash(tampered, { seenNonces: new Set() }), null, 'tampered stamp rejected');
   });
+  it('names where a traveler came from: The New Land, Ouroboros City, and an unknown world as unknown, never as Harborblock Bay', () => {
+    const from = (value: unknown) => decodeTravelPacketHash(encodePassport({ format: 'fraymus-passport-v1', name: 'Traveler', from: value }))!.originWorld;
+    for (const v of ['the-new-land', 'the_new_land', 'newland', 'New Land']) assert.equal(from(v), 'the_new_land', v);
+    for (const v of ['ouroboros:k7', 'ouroboros-city', 'Ouroboros City']) assert.equal(from(v), 'ouroboros_city', v);
+    assert.equal(from('harbor-street'), 'fraymus_street', 'the Island still lands on First Street');
+    assert.equal(from('fraymus_city'), 'fraymus_city');
+    for (const v of ['harborblock', 'harborblock_bay', 'harbor']) assert.equal(from(v), 'harborblock_bay', v);
+    for (const v of ['atlantis', 'island', 42]) assert.equal(from(v), 'unknown_world', String(v));
+    assert.equal(decodeTravelPacketHash(encodePassport({ name: 'No origin' }))!.originWorld, 'mainland_metropolis');
+    // A citizen record from another world rides through untouched.
+    const citizen = { format: 'fraymus-citizen-v1', uid: 'the-new-land:reddawn', name: 'RedDawn' };
+    assert.deepEqual(decodeTravelPacketHash(encodePassport({ name: 'RedDawn', from: 'the-new-land', extras: { citizen } }))!.extras, { citizen });
+    const duet = new DuetBoardwalkEngine();
+    assert.equal(duet.getApprovedDestination('the_new_land')?.configured, false);
+    assert.equal(duet.registerApprovedDestination('ouroboros_city', 'http://127.0.0.1:5190/'), true);
+    assert.equal(duet.registerApprovedDestination('unknown_world', 'http://127.0.0.1:9/'), false, 'nobody sails to an unknown world');
+  });
 });

@@ -12,8 +12,8 @@ export type HarborPlace = {
 };
 
 export const HARBOR_PLACES: Record<string, HarborPlace> = {
-  'pier-1': { id: 'pier-1', name: 'Pier 1', signX: 22.6, signZ: 5.15, spawnX: 22.6, spawnZ: 9.6 },
-  lighthouse: { id: 'lighthouse', name: 'Lighthouse', signX: 21.5, signZ: -13.5, spawnX: 17.2, spawnZ: -9.8 },
+  'pier-1': { id: 'pier-1', name: 'Pier 1', signX: 22.6, signZ: 5.15, spawnX: 22.6, spawnZ: 1.5 },
+  lighthouse: { id: 'lighthouse', name: 'Lighthouse', signX: 21.5, signZ: -13.5, spawnX: 20.7, spawnZ: -16.4 },
   '14-first': { id: '14-first', name: '14 First Street', signX: -10.8, signZ: 5.95, spawnX: -10.8, spawnZ: 8.6 },
   'mina-shop': { id: 'mina-shop', name: "Mina's Soup", signX: -6.4, signZ: 11.95, spawnX: -6.4, spawnZ: 13.8 },
   'first-street': { id: 'first-street', name: 'First Street', signX: -13.2, signZ: -2.2, spawnX: -9.6, spawnZ: 0.6 },
@@ -55,8 +55,15 @@ export const FIRST_STREET_THING_PLACE = { x: -12.6, z: 1.9, turn: 0 };
 export const MINA_COUNTER = { x: -6.4, y: 0.98, z: 12.15 };
 export const FIRST_STREET_COUNTER = { x: -10.8, y: 0.98, z: 7.0 };
 
-// Ferry Desk kiosks stand along the CH 08 fjord shore, one step apart, in view of the CH 08 camera.
-export function ferryDeskKioskPlace(index: number, local = { x: 0, z: 4, turn: 0 }) {
-  const slot = ((index % 4) + 4) % 4;
-  return { x: -22 + local.x + slot * 4.5, z: -24 + local.z, turn: local.turn };
+// Ferry Desk kiosks take turns on four dry city lots east of the CH 08 fjord (west of it is water).
+// The newest stamp replaces whatever stood on its lot four stamps ago.
+const FERRY_DESK_LOTS = [
+  { x: -11, z: -20 },
+  { x: -6.5, z: -20 },
+  { x: -11, z: -17 },
+  { x: -6.5, z: -17 },
+];
+export function ferryDeskKioskPlace(index: number, turn = 0) {
+  const lot = FERRY_DESK_LOTS[((index % 4) + 4) % 4];
+  return { x: lot.x, z: lot.z, turn };
 }

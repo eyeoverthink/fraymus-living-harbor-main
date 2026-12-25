@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { SCENIC_FALLBACKS } from "./director.ts";
+import { getTerrainZone } from "../game/worldLogic.ts";
 import { HARBOR_PLACES, facingYaw, ferryDeskKioskPlace, harborPlace, shotPose } from "./harborPlaces.ts";
 
 describe("harbor places", () => {
@@ -20,7 +21,12 @@ describe("harbor places", () => {
     assert.ok(pose.posZ > p.signZ); // camera backs off on the spawn side
   });
 
-  test("ferry desk kiosks take turns along the fjord shore", () => {
+  test("every spawn and kiosk lot is dry ground", () => {
+    for (const p of Object.values(HARBOR_PLACES)) assert.notEqual(getTerrainZone(p.spawnX, p.spawnZ), "water", p.id);
+    for (let i = 0; i < 4; i++) { const k = ferryDeskKioskPlace(i); assert.notEqual(getTerrainZone(k.x, k.z), "water"); }
+  });
+
+  test("ferry desk kiosks take turns on their lots", () => {
     assert.notDeepEqual(ferryDeskKioskPlace(0), ferryDeskKioskPlace(1));
     assert.deepEqual(ferryDeskKioskPlace(0), ferryDeskKioskPlace(4));
   });

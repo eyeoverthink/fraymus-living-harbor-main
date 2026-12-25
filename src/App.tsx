@@ -14,6 +14,7 @@ import { PersonaLifeModal } from './components/PersonaLifeModal';
 import { MinecraftAiArenaModal } from './components/MinecraftAiArenaModal';
 import { BlenderAiStudioModal } from './components/BlenderAiStudioModal';
 import { RealisticRenderPanel } from './components/RealisticRenderPanel';
+import { AvatarFactoryModal } from './components/AvatarFactoryModal';
 import { KeepYourReceiptPanel } from './components/KeepYourReceiptPanel';
 import { ReturnReceiptCard } from './components/ReturnReceiptCard';
 import { FerryDeskDrop } from './components/FerryDeskDrop';
@@ -194,6 +195,7 @@ export default function App() {
   const [minecraftArenaOpen, setMinecraftArenaOpen] = useState(false);
   const [blenderStudioOpen, setBlenderStudioOpen] = useState(false);
   const [realisticRenderOpen, setRealisticRenderOpen] = useState(false);
+  const [avatarFactoryOpen, setAvatarFactoryOpen] = useState(false);
   const [ferryDesk, setFerryDesk] = useState<{ open: boolean; file: File | null }>({ open: false, file: null });
 
   const phaseRef = useRef<GamePhase>(phase);
@@ -967,6 +969,12 @@ export default function App() {
       {phase === 'playing' && (
         <div className="absolute top-4 right-4 z-40 flex items-center gap-2">
           <button
+            onClick={() => setAvatarFactoryOpen(true)}
+            className="px-4 py-2.5 bg-teal-950/90 hover:bg-teal-900 border border-teal-500/50 rounded-xl text-teal-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
+          >
+            <span>🦦</span> Avatar Factory
+          </button>
+          <button
             onClick={() => setRealisticRenderOpen(true)}
             className="px-4 py-2.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/50 rounded-xl text-emerald-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
           >
@@ -998,6 +1006,10 @@ export default function App() {
 
       {phase === 'playing' && realisticRenderOpen && (
         <RealisticRenderPanel hud={hud} onClose={() => setRealisticRenderOpen(false)} />
+      )}
+
+      {phase === 'playing' && avatarFactoryOpen && (
+        <AvatarFactoryModal hud={hud} onClose={() => setAvatarFactoryOpen(false)} />
       )}
 
       {phase === 'paused' && (

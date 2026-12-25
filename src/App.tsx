@@ -236,6 +236,7 @@ export default function App() {
       },
     });
     engineRef.current = engine;
+    (window as any).__dioramaEngine = engine;
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {

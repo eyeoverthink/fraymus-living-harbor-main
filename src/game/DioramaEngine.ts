@@ -7827,4 +7827,101 @@ export class DioramaEngine {
     this.textures.dispose();
     this.renderer.dispose();
   }
+
+  public captureRealisticRenderTruthPasses() {
+    // 1. Clean color render pass
+    this.renderer.render(this.scene, this.camera);
+    const colorDataUrl = this.renderer.domElement.toDataURL('image/png');
+    downloadDataUrl(colorDataUrl, '14first_ch00_source_v01.png');
+
+    // 2. True Depth Pass using MeshDepthMaterial
+    const oldOverride = this.scene.overrideMaterial;
+    this.scene.overrideMaterial = new THREE.MeshDepthMaterial();
+    this.renderer.render(this.scene, this.camera);
+    const depthDataUrl = this.renderer.domElement.toDataURL('image/png');
+    downloadDataUrl(depthDataUrl, '14first_ch00_depth_v01.png');
+    this.scene.overrideMaterial = oldOverride;
+
+    // 3. Canny Edge Pass computed via Sobel on color canvas
+    const cannyDataUrl = computeSobelEdgeDataUrl(this.renderer.domElement);
+    downloadDataUrl(cannyDataUrl, '14first_ch00_canny_v01.png');
+
+    // Restore standard render frame
+    this.renderer.render(this.scene, this.camera);
+
+    // 4. Receipt JSON
+    const receipt = {
+      source: '14first_ch00_source_v01.png',
+      depthPass: '14first_ch00_depth_v01.png',
+      cannyPass: '14first_ch00_canny_v01.png',
+      status: 'awaiting_img2img_pass',
+      camera: {
+        position: [Number(this.camera.position.x.toFixed(2)), Number(this.camera.position.y.toFixed(2)), Number(this.camera.position.z.toFixed(2))],
+        target: [Number(this.controls.target.x.toFixed(2)), Number(this.controls.target.y.toFixed(2)), Number(this.controls.target.z.toFixed(2))],
+        fov: this.camera.fov,
+      },
+      chronosMinute: this.transit.clock.minuteOfDay,
+      visibleSignStrings: ["MINA'S DUSK SOUP", "14 FIRST STREET"],
+      prompt: "Photorealistic cinematic photo of the exact same scene in the reference image, same camera angle, same composition, same people in the same places, small harbor street at dusk, 14 First Street shopfront, Mina at the counter, Pi outside, wet stone, painted wood, brass key, paper lanterns, sea mist, warm shop window light, blue dusk sky, reflections on wet ground, real skin, real fabric, real wood grain, shallow depth of field, cinema camera, natural color, no cartoon shading on real people.",
+      negativePrompt: "different camera, different composition, extra people, missing people, merged faces, deformed hands, extra fingers, changed sign text, new buildings, missing buildings, cartoon, CGI game render, plastic skin, blurry, watermark, HUD, menu, caption",
+      timestamp: new Date().toISOString()
+    };
+    const jsonStr = JSON.stringify(receipt, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    downloadDataUrl(url, '14first_ch00_source_v01.receipt.json');
+  }
+}
+
+function downloadDataUrl(url: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function computeSobelEdgeDataUrl(canvas: HTMLCanvasElement): string {
+  const w = canvas.width;
+  const h = canvas.height;
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width = w;
+  tmpCanvas.height = h;
+  const ctx = tmpCanvas.getContext('2d');
+  if (!ctx) return canvas.toDataURL('image/png');
+
+  ctx.drawImage(canvas, 0, 0);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const gray = new Float32Array(w * h);
+
+  for (let i = 0; i < data.length; i += 4) {
+    gray[i / 4] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  }
+
+  const outData = ctx.createImageData(w, h);
+  const od = outData.data;
+
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      const gx =
+        -gray[(y - 1) * w + (x - 1)] - 2 * gray[y * w + (x - 1)] - gray[(y + 1) * w + (x - 1)] +
+        gray[(y - 1) * w + (x + 1)] + 2 * gray[y * w + (x + 1)] + gray[(y + 1) * w + (x + 1)];
+      const gy =
+        -gray[(y - 1) * w + (x - 1)] - 2 * gray[(y - 1) * w + x] - gray[(y - 1) * w + (x + 1)] +
+        gray[(y + 1) * w + (x - 1)] + 2 * gray[(y + 1) * w + x] + gray[(y + 1) * w + (x + 1)];
+
+      const mag = Math.min(255, Math.sqrt(gx * gx + gy * gy));
+      const outIdx = idx * 4;
+      od[outIdx] = mag;
+      od[outIdx + 1] = mag;
+      od[outIdx + 2] = mag;
+      od[outIdx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(outData, 0, 0);
+  return tmpCanvas.toDataURL('image/png');
 }

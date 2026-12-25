@@ -19,6 +19,9 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
   const [seed, setSeed] = useState<number>(42891);
   const [modelName, setModelName] = useState<string>('Imagen 3 / Gemini Pro Vision Cinematic');
 
+  const [isCapturing, setIsCapturing] = useState<boolean>(false);
+  const [captureStatus, setCaptureStatus] = useState<string>('Ready to capture Three.js 3-pass render truth.');
+
   // Checklist items
   const [checklist, setChecklist] = useState({
     compositionSame: true,
@@ -33,7 +36,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
 
   const [fixesDone, setFixesDone] = useState<string>('Inpainted sign text and polished counter wet reflection.');
   const [verdict, setVerdict] = useState<'ship' | 'retry' | 'reject'>('ship');
-  const [verdictReason, setVerdictReason] = useState<string>('Layout truth preserved, cinematic skin and lighting applied cleanly with 190/190 passing test verification.');
+  const [verdictReason, setVerdictReason] = useState<string>('Layout truth preserved, cinematic skin and lighting applied cleanly with passing verification.');
 
   const generatedPrompt = `Photorealistic cinematic photo of the exact same scene in the reference image, same camera angle, same composition, same people in the same places, ${placeDesc}, ${peopleDesc}, ${materialDesc}, ${lightDesc}, real skin, real fabric, real wood grain, shallow depth of field, cinema camera, natural color, no cartoon shading on real people.`;
 
@@ -41,7 +44,9 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
 
   const receiptJson = JSON.stringify({
     source: `${sceneName}.png`,
-    final: `${sceneName.replace('_source_', '_real_')}.png`,
+    depthPass: `${sceneName.replace('_source_', '_depth_')}.png`,
+    cannyPass: `${sceneName.replace('_source_', '_canny_')}.png`,
+    status: 'awaiting_img2img_pass',
     settings: {
       model: modelName,
       seed,
@@ -52,6 +57,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
       fps: 24,
       colorManagement: 'AgX',
     },
+    visibleSignStrings: ["MINA'S DUSK SOUP", "14 FIRST STREET"],
     prompt: generatedPrompt,
     negativePrompt,
     checklist,
@@ -69,25 +75,43 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
     setTimeout(() => setCopiedReceipt(false), 2000);
   };
 
+  const handleCaptureRenderTruth = () => {
+    setIsCapturing(true);
+    setCaptureStatus('Rendering source color pass, depth pass, and computing Sobel canny edges...');
+    try {
+      const engine = (window as any).__dioramaEngine;
+      if (engine && typeof engine.captureRealisticRenderTruthPasses === 'function') {
+        engine.captureRealisticRenderTruthPasses();
+        setCaptureStatus('SUCCESS: Downloaded source PNG, Depth PNG, Canny Edge PNG, and Receipt JSON!');
+      } else {
+        setCaptureStatus('ERROR: Three.js DioramaEngine not found on window.');
+      }
+    } catch (err: any) {
+      setCaptureStatus(`ERROR during capture: ${err?.message || err}`);
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 md:p-8 animate-fadeIn">
-      <div className="bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl shadow-amber-500/20 text-slate-100 overflow-hidden">
+      <div className="bg-slate-900 border border-emerald-500/50 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl shadow-emerald-500/20 text-slate-100 overflow-hidden">
         
         {/* Header */}
         <div className="px-6 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-orange-500/20">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-teal-500/20">
               📐
             </div>
             <div>
               <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                Realistic Render Method (SOP)
+                Realistic Render Method (3-Pass Exporter)
                 <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono border border-emerald-500/30">
-                  Layout Truth Locked
+                  Color + Depth + Canny + Receipt
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Step-by-step 3D render layout preservation with Depth/Canny control passes, prompt structure, denoise tuning, checklist scoring, and receipt export.
+                True Three.js depth buffer extraction, client-side Sobel edge pass, and pre-filled JSON receipt export.
               </p>
             </div>
           </div>
@@ -102,23 +126,38 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
-          {/* Golden Rule Banner */}
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs text-amber-200/90 leading-relaxed">
-            <strong className="text-amber-400 font-bold block mb-1">GOLDEN RULE:</strong>
-            3D render is layout truth. AI only adds real skin, light, and materials. Same camera, same composition, same people, same sign text. If AI moves a building, adds a person, changes a face, or changes text, it <span className="text-red-400 font-bold">FAILS</span>.
+          {/* Action Bar for Live 3-Pass Capture */}
+          <div className="bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border border-emerald-500/40 rounded-xl p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                <span>⚡</span> Client-Side 3-Pass WebGL Capture
+              </div>
+              <p className="text-xs text-slate-300">
+                Download clean source PNG, true GPU depth pass (`MeshDepthMaterial`), Sobel Canny edge PNG, and receipt JSON instantly.
+              </p>
+              <div className="text-[11px] text-emerald-400 font-mono pt-1">
+                Status: {captureStatus}
+              </div>
+            </div>
+            <button
+              onClick={handleCaptureRenderTruth}
+              disabled={isCapturing}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/30 transition disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            >
+              {isCapturing ? 'Capturing Passes...' : '📥 Capture Render Truth (3 Passes + Receipt)'}
+            </button>
           </div>
 
           {/* Steps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-            {/* Step 1 & 2: Capture & Control Passes */}
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-amber-400 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-emerald-400 flex items-center gap-2">
                 <span>📸</span> Step 1 & 2: Capture & Control Passes
               </h3>
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs text-slate-400 font-mono block mb-1">Scene Capture Name</label>
+                  <label className="text-xs text-slate-400 font-mono block mb-1">Scene Capture Prefix</label>
                   <input
                     type="text"
                     value={sceneName}
@@ -136,7 +175,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                       step="0.05"
                       value={depthStrength}
                       onChange={(e) => setDepthStrength(Number(e.target.value))}
-                      className="w-full accent-amber-500"
+                      className="w-full accent-emerald-500"
                     />
                   </div>
                   <div>
@@ -148,16 +187,15 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                       step="0.05"
                       value={cannyStrength}
                       onChange={(e) => setCannyStrength(Number(e.target.value))}
-                      className="w-full accent-amber-500"
+                      className="w-full accent-emerald-500"
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Step 3 & 4: Prompt & Denoise Settings */}
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-amber-400 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-emerald-400 flex items-center gap-2">
                 <span>✍️</span> Step 3 & 4: Prompt Structure & Denoise
               </h3>
               <div className="space-y-3">
@@ -171,7 +209,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                       step="0.05"
                       value={denoise}
                       onChange={(e) => setDenoise(Number(e.target.value))}
-                      className="w-full accent-amber-500"
+                      className="w-full accent-emerald-500"
                     />
                     <span className="text-[10px] text-slate-500 font-mono">0.45 sweet spot for people & lights</span>
                   </div>
@@ -192,14 +230,12 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                     value={placeDesc}
                     onChange={(e) => setPlaceDesc(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono mb-1.5"
-                    placeholder="Place description"
                   />
                   <input
                     type="text"
                     value={materialDesc}
                     onChange={(e) => setMaterialDesc(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono"
-                    placeholder="Materials and light"
                   />
                 </div>
               </div>
@@ -209,7 +245,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
 
           {/* Prompt Preview */}
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-2">
-            <h4 className="text-xs font-mono text-amber-400 uppercase tracking-wider">Generated Structured Prompt</h4>
+            <h4 className="text-xs font-mono text-emerald-400 uppercase tracking-wider">Generated Structured Prompt</h4>
             <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 font-mono leading-relaxed">
               {generatedPrompt}
             </div>
@@ -220,7 +256,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
 
           {/* Step 5: Checklist Scoring */}
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-amber-400 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-emerald-400 flex items-center gap-2">
               <span>✅</span> Step 5: Score by Checklist (Any zero on composition/people = reject)
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -239,7 +275,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                     type="checkbox"
                     checked={(checklist as any)[item.key]}
                     onChange={(e) => setChecklist({ ...checklist, [item.key]: e.target.checked })}
-                    className="accent-amber-500 w-4 h-4 rounded"
+                    className="accent-emerald-500 w-4 h-4 rounded"
                   />
                   <span className="text-xs text-slate-300 font-medium">{item.label}</span>
                 </label>
@@ -247,21 +283,17 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
             </div>
           </div>
 
-          {/* Step 7: Verdict & Receipt JSON */}
+          {/* Step 7: Receipt JSON */}
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-amber-400 flex items-center gap-2">
-                <span>🧾</span> Step 7: Final Report & Receipt JSON
+              <h3 className="text-sm font-semibold text-emerald-400 flex items-center gap-2">
+                <span>🧾</span> Step 7: Receipt JSON (status: awaiting_img2img_pass)
               </h3>
               <div className="flex items-center gap-3">
                 <select
                   value={verdict}
                   onChange={(e) => setVerdict(e.target.value as any)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono uppercase ${
-                    verdict === 'ship' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' :
-                    verdict === 'retry' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' :
-                    'bg-red-500/20 text-red-400 border border-red-500/40'
-                  }`}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold font-mono uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
                 >
                   <option value="ship">VERDICT: SHIP</option>
                   <option value="retry">VERDICT: RETRY</option>
@@ -269,7 +301,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
                 </select>
                 <button
                   onClick={handleCopyReceipt}
-                  className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition shadow"
+                  className="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-lg transition shadow"
                 >
                   {copiedReceipt ? 'Copied Receipt!' : '📋 Copy Receipt JSON'}
                 </button>
@@ -300,7 +332,7 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
 
               <div>
                 <label className="text-xs text-slate-400 font-mono block mb-1">Exportable JSON Receipt</label>
-                <pre className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-[10px] text-amber-300/90 font-mono h-32 overflow-y-auto">
+                <pre className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-[10px] text-emerald-300/90 font-mono h-32 overflow-y-auto">
                   {receiptJson}
                 </pre>
               </div>
@@ -312,14 +344,14 @@ export const RealisticRenderPanel: React.FC<RealisticRenderPanelProps> = ({ hud,
         {/* Footer */}
         <div className="px-6 py-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between">
           <div className="text-xs text-slate-400 font-mono flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>SOURCE: {sceneName}.png | FINAL: {sceneName.replace('_source_', '_real_')}.png</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+            <span>3-Pass Exporter Ready | Visible Signs: MINA'S DUSK SOUP & 14 FIRST STREET</span>
           </div>
           <button
             onClick={onClose}
             className="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
           >
-            Close SOP Panel
+            Close Exporter
           </button>
         </div>
 

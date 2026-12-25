@@ -1663,7 +1663,7 @@ export function WorkstationModal({
                     {hud.duet.lastImportedFrom && (
                       <span className="font-mono-num text-teal-300">
                         Last arrival: {hud.duet.lastImportedHolder} ({hud.duet.lastImportedFrom.replace(/_/g, ' ')})
-                        {' · credits 0, walletCredits 0'}
+                        {'. Cash 0. It stayed in the harbor.'}
                       </span>
                     )}
                   </div>
@@ -1684,7 +1684,7 @@ export function WorkstationModal({
                         setImportStatus(
                           ok
                             ? `Passport arrived. ${PASSPORT_COPY}`
-                            : 'Rejected passport: malformed, oversized, a tampered stamp, or a stamp already used here.',
+                            : "That passport didn't work. It may be damaged, too big, changed after it was stamped, or already used here.",
                         );
                         if (ok) setImportDraft('');
                       }}

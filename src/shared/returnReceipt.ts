@@ -32,6 +32,16 @@ export type ReturnResult = {
   stamp: string;
 };
 
+// What a stage change looks like from the street, in plain words.
+export const STAGE_WORDS: Record<string, string> = {
+  vacant: "14 First Street is empty again.",
+  pooling: "Neighbors are pooling money for 14 First Street.",
+  leased: "Someone signed the lease on 14 First Street.",
+  framed: "The frame is up at 14 First Street.",
+  signed: "14 First Street has its sign up.",
+  open: "14 First Street is open for business.",
+};
+
 export function runReturnCatchup(input: {
   subject: string;
   lastSeenMinute: number;
@@ -76,7 +86,7 @@ export function runReturnCatchup(input: {
   const physicalChange = flipped
     ? "Shop changed while gone. Name kept, menu crossed out."
     : stageChanged
-    ? "14 First Street is now " + firstStreet.stage + "."
+    ? (STAGE_WORDS[firstStreet.stage] ?? "14 First Street changed while you were gone.")
     : elapsed >= 30
       ? "Something is waiting on the counter: " + waitingObject + "."
       : "The harbor kept your seat warm.";

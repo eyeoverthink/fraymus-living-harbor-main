@@ -2468,7 +2468,7 @@ export class DioramaEngine {
       seenNonces: this.duetBoardwalk.seenPassportNonces,
     });
     if (!parsed) {
-      this.lastFeedback = 'Rejected passport: malformed, oversized, a tampered stamp, or a stamp already used here.';
+      this.lastFeedback = "That passport didn't work. It may be damaged, too big, changed after it was stamped, or already used here.";
       this.emitHudSnapshot();
       return false;
     }

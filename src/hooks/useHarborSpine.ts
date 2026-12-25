@@ -27,7 +27,7 @@ import {
   writeFirstStreetSave,
   type FirstStreetSave,
 } from '../shared/firstStreetSave.ts';
-import { bridgeEvents, liveFirstStreetEvents, returnPass, sleepToTomorrow } from '../shared/harborSpine.ts';
+import { bridgeEvents, liveFirstStreetEvents, liveTransitEvents, returnPass, seedSeenFromLedger, sleepToTomorrow } from '../shared/harborSpine.ts';
 import { FIRST_STREET_THING_PLACE, ferryDeskKioskPlace, harborPlace, markSpinePlaced } from '../shared/harborPlaces.ts';
 import { CH00_CAPTIONS, FERRY_DESK_DROP } from '../shared/keepYourReceiptCopy.ts';
 import { blueprintFromPhotoBlob, type PhotoBlueprint } from '../shared/photoBlueprint.ts';
@@ -172,6 +172,7 @@ export function useHarborSpine(
         // Anything appended before the load finished joins the saved history.
         loaded.appendMany(ledgerRef.current.events);
         ledgerRef.current = loaded;
+        seedSeenFromLedger(loaded.events, bridgeSeen.current);
         // Departing passports carry hashChain(ledger) as their receipt stamp.
         setReceiptStampSource(() => ledgerRef.current.events);
         ledgerReady.current = true;
@@ -216,7 +217,13 @@ export function useHarborSpine(
       const h = hudRef.current;
       appendEvents(
         bridgeEvents(
-          { pierBoard: h.transit.pierBoard, streetLedger: h.streetEconomy.recentLedger, receipts: h.keepReceipt.receipts },
+          {
+            pierBoard: h.transit.pierBoard,
+            streetLedger: h.streetEconomy.recentLedger,
+            receipts: h.keepReceipt.receipts,
+            krBeat: h.keepReceipt.active ? h.keepReceipt.beat : undefined,
+            phoneFriends: h.phone.friends,
+          },
           minute,
           bridgeSeen.current,
         ),
@@ -252,7 +259,11 @@ export function useHarborSpine(
         return;
       }
       const nowMs = Date.now();
-      const live = liveFirstStreetEvents(saveRef.current.firstStreet, now());
+      const h = hudRef.current;
+      const live = [
+        ...liveFirstStreetEvents(saveRef.current.firstStreet, now()),
+        ...liveTransitEvents({ ferries: h.transit.ferries, activeRide: h.phone.activeRide }, now()),
+      ];
       const step = advanceDirector(directorRef.current, candidatesFromLedger(ledgerRef.current.events, live), nowMs);
       directorRef.current = step.state;
       engine.focusCamera(step.shot.placeId, step.shot.actorId);

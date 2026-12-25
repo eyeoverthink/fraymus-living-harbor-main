@@ -6,6 +6,7 @@ import { markPlayerSeen, tickFirstStreet, type FirstStreetState } from './firstS
 import { CH00_CAPTIONS } from './keepYourReceiptCopy.ts';
 import { runReturnCatchup, type ReturnResult } from './returnReceipt.ts';
 import type { FirstStreetSave } from './firstStreetSave.ts';
+import { HARBOR_PLACES } from './harborPlaces.ts';
 
 export const RETURN_THRESHOLD_MINUTES = 30;
 
@@ -72,7 +73,27 @@ export type BridgeSources = {
   pierBoard?: Array<{ id: string; routeName: string; destination: string; scheduledMinute: number; status: string }>;
   streetLedger?: Array<{ id: number; at: number; from: string; to: string; amount: number; reason: string }>;
   receipts?: Array<{ id: string; shopName: string; item: string; amount: number; issuedBy: string; dayNumber: number; timeLabel: string }>;
+  krBeat?: string; // KeepYourReceiptSnapshot.beat
+  phoneFriends?: Array<{ id: string; shortName: string; messages: Array<{ id: string; sender: string; text: string }> }>;
 };
+
+// Keep Your Receipt story beats, as plain words at the place they happen.
+export const KR_BEAT_EVENTS: Record<string, { placeId: string; placeName: string; caption: string }> = {
+  ferry_dusk_arrival: { placeId: 'pier-1', placeName: 'Pier 1', caption: 'You stepped off the dusk ferry.' },
+  mina_soup_and_key: { placeId: 'mina-shop', placeName: "Mina's Soup", caption: 'Mina handed you soup and a key.' },
+  street_two_pis: { placeId: 'first-street', placeName: 'First Street', caption: 'Two Pis on First Street. Only one is real.' },
+  unlock_14_first_street: { placeId: '14-first', placeName: '14 First Street', caption: 'You unlocked 14 First Street.' },
+  basement_wall_revealed: { placeId: '14-first', placeName: '14 First Street', caption: 'The basement wall at 14 First is full of receipts.' },
+  ongoing_cat_and_mouse: { placeId: '14-first', placeName: '14 First Street', caption: 'Your double is still out there.' },
+};
+
+const PHONE_TEXTS_PER_FRIEND = 3;
+const HARBOR_TEXT_PREFIX = 'm-harbor-'; // texts the spine itself sent; never fed back into the ledger
+
+function clip(text: string, max = 80): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? t.slice(0, max - 1) + '…' : t;
+}
 
 function labelToMinute(label: string): number {
   const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(label);
@@ -138,6 +159,78 @@ export function bridgeEvents(src: BridgeSources, nowMinute: number, seenAt: Map<
       caption: double ? `Your double printed a receipt at ${r.shopName}: ${r.item}.` : `You paid for ${r.item} at ${r.shopName}.`,
       amount: r.amount, priority: double ? 3.5 : 2.5, motion: 0.4, tags: double ? ['receipt', 'phone'] : ['receipt'], evidence: r.id,
     });
+  }
+  const beat = src.krBeat ? KR_BEAT_EVENTS[src.krBeat] : undefined;
+  if (beat) {
+    const seenKey = 'beat-' + src.krBeat;
+    if (!seenAt.has(seenKey)) seenAt.set(seenKey, nowMinute);
+    out.push({
+      minute: seenAt.get(seenKey)!, actorId: 'player', actorName: 'You', verb: 'story-beat',
+      placeId: beat.placeId, placeName: beat.placeName, caption: beat.caption,
+      priority: 3, motion: 0.4, tags: ['story'], evidence: src.krBeat,
+    });
+  }
+  for (const f of src.phoneFriends ?? []) {
+    const theirs = f.messages.filter((m) => m.sender === 'friend' && !m.id.startsWith(HARBOR_TEXT_PREFIX));
+    for (const m of theirs.slice(-PHONE_TEXTS_PER_FRIEND)) {
+      const seenKey = 'text-' + f.id + '-' + m.id;
+      if (!seenAt.has(seenKey)) seenAt.set(seenKey, nowMinute);
+      out.push({
+        minute: seenAt.get(seenKey)!, actorId: f.id, actorName: f.shortName, verb: 'texted',
+        placeId: 'plaza', placeName: 'Central Plaza', caption: `${f.shortName} texted you: "${clip(m.text)}"`,
+        priority: 1.5, motion: 0.2, tags: ['text'], evidence: m.id,
+      });
+    }
+  }
+  return out;
+}
+
+// After a reload, remember when beats and texts already in the ledger were first seen, so the bridge
+// reuses their minute (and so their id) instead of writing them again.
+export function seedSeenFromLedger(events: HarborEvent[], seenAt: Map<string, number>): void {
+  for (const e of events) {
+    if (!e.evidence) continue;
+    if (e.verb === 'story-beat') seenAt.set('beat-' + e.evidence, e.minute);
+    else if (e.verb === 'texted') seenAt.set('text-' + e.actorId + '-' + e.evidence, e.minute);
+  }
+}
+
+// Live CH 00 candidates from what the engine already exposes in the HUD (no ledger writes):
+// a ferry under way (the camera finds it through focusCamera's 'ferry' actor) and a phone cab ride
+// (framed at the harbor place nearest the car, since the engine has no 'cab' actor).
+export type LiveTransitSources = {
+  ferries?: Array<{ id: string; label: string; docked: boolean; originName: string; destinationName: string }>;
+  activeRide?: { id: string; serviceName: string; destinationName: string; carX: number; carZ: number; phase: string } | null;
+};
+
+export function nearestHarborPlaceId(x: number, z: number): string {
+  let best = 'pier-1';
+  let bestD = Infinity;
+  for (const p of Object.values(HARBOR_PLACES)) {
+    const d = (p.signX - x) ** 2 + (p.signZ - z) ** 2;
+    if (d < bestD) { bestD = d; best = p.id; }
+  }
+  return best;
+}
+
+export function liveTransitEvents(src: LiveTransitSources, nowMinute: number): HarborEvent[] {
+  const out: HarborEvent[] = [];
+  const ferry = (src.ferries ?? []).find((f) => !f.docked);
+  if (ferry) {
+    out.push(makeEvent({
+      minute: nowMinute, actorId: 'ferry', actorName: ferry.label, verb: 'sailing', placeId: 'pier-1', placeName: 'Pier 1',
+      caption: `The ${ferry.label} is crossing from ${ferry.originName} to ${ferry.destinationName}.`,
+      priority: 1.8, motion: 0.9, tags: ['live', 'ferry'],
+    }));
+  }
+  const ride = src.activeRide;
+  if (ride) {
+    const placeId = nearestHarborPlaceId(ride.carX, ride.carZ);
+    out.push(makeEvent({
+      minute: nowMinute, actorId: 'cab', actorName: ride.serviceName, verb: 'riding', placeId, placeName: HARBOR_PLACES[placeId].name,
+      caption: `A ${ride.serviceName} ride is heading to ${ride.destinationName}.`,
+      priority: 2.2, motion: 0.8, tags: ['live', 'cab'],
+    }));
   }
   return out;
 }

@@ -95,3 +95,43 @@ describe("harbor spine wiring", () => {
     assert.ok(back.events.some((e) => phoneTextForEvent(e)?.startsWith("Unknown number: Welcome back.")));
   });
 });
+
+describe("bridge: Keep Your Receipt beats, phone texts, live transit", () => {
+  test("a story beat and friends' texts become ledger inputs; the spine's own texts do not", async () => {
+    const { bridgeEvents, seedSeenFromLedger } = await import("./harborSpine.ts");
+    const { makeEvent } = await import("./eventLedger.ts");
+    const src = {
+      krBeat: "mina_soup_and_key",
+      phoneFriends: [{
+        id: "sora", shortName: "Sora",
+        messages: [
+          { id: "m1", sender: "friend", text: "Ferry at six?" },
+          { id: "m2", sender: "player", text: "Yes" },
+          { id: "m-harbor-abc", sender: "friend", text: "14 First Street is pooling." },
+        ],
+      }],
+    };
+    const seen = new Map<string, number>();
+    const out = bridgeEvents(src, 5000, seen);
+    assert.deepEqual(out.map((e) => e.verb), ["story-beat", "texted"]);
+    assert.equal(out[0].placeId, "mina-shop");
+    assert.match(out[1].caption, /Sora texted you: "Ferry at six\?"/);
+    // After a reload the same beat and text keep their minute, so their ids match and the ledger dedupes.
+    const reloaded = new Map<string, number>();
+    seedSeenFromLedger(out.map((e) => makeEvent(e)), reloaded);
+    const again = bridgeEvents(src, 9000, reloaded);
+    assert.deepEqual(again.map((e) => makeEvent(e).id), out.map((e) => makeEvent(e).id));
+  });
+
+  test("a ferry under way and a phone cab ride are live CH 00 candidates", async () => {
+    const { liveTransitEvents } = await import("./harborSpine.ts");
+    const none = liveTransitEvents({ ferries: [{ id: "f", label: "Dusk Ferry", docked: true, originName: "A", destinationName: "B" }], activeRide: null }, 100);
+    assert.equal(none.length, 0);
+    const live = liveTransitEvents({
+      ferries: [{ id: "f", label: "Dusk Ferry", docked: false, originName: "Pier 1", destinationName: "the fjord" }],
+      activeRide: { id: "r", serviceName: "Harbor Cab", destinationName: "First Street", carX: -10.5, carZ: 6, phase: "riding" },
+    }, 100);
+    assert.deepEqual(live.map((e) => e.actorId), ["ferry", "cab"]);
+    assert.equal(live[1].placeId, "14-first");
+  });
+});

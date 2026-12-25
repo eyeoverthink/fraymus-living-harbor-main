@@ -4135,6 +4135,9 @@ export class DioramaEngine {
     this.emitHudSnapshot();
   }
 
+  // --- All-3 approved 4th engine touch (approved by Vaughn, Round 3): receiveHarborText and spendCredits.
+  // Phone texts from the ledger and the 14 First Street lease payment. Pass-through only, no logic:
+  // the spine decides in src/shared; these hand the result to the phone and the wallet.
   /** Pass-through: a ledger event's phone text into the existing phone thread (no logic here). */
   public receiveHarborText(key: string, text: string) {
     const timeLabel = this.transit.getSnapshot(this.world.atmosphere.weather).formattedTime;

@@ -34,6 +34,8 @@ import { blueprintFromPhotoBlob, type PhotoBlueprint } from '../shared/photoBlue
 import type { ReturnResult } from '../shared/returnReceipt.ts';
 import { phoneTextsFor } from '../shared/harborPhone.ts';
 import { setReceiptStampSource } from '../shared/receiptStamp.ts';
+import { chargeSavedCity } from '../shared/walletSave.ts';
+import { SAVE_STORAGE_KEY } from '../game/worldLogic.ts';
 
 const SUBJECT_KEY = 'harborblock_subject_v1';
 const DIRECTOR_TICK_MS = 500;
@@ -294,6 +296,13 @@ export function useHarborSpine(
       const cash = Math.floor(hudRef.current.cash);
       if (!engine || !engine.spendCredits(amount)) {
         return { ok: false, error: `You have ${cash} credits. Put in less, or just pick.` };
+      }
+      // Charge the same city save the wallet already lives in, so a reload can't refund the contribution.
+      try {
+        const charged = chargeSavedCity(window.localStorage.getItem(SAVE_STORAGE_KEY), amount);
+        if (charged) window.localStorage.setItem(SAVE_STORAGE_KEY, charged);
+      } catch {
+        /* private mode: no saved city to refund from either */
       }
     }
     const minute = now();

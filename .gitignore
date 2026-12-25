@@ -9,3 +9,6 @@ coverage/
 
 # Files added to AI Studio for reading. Everything in public/ is handed to every visitor, so they stay out.
 public/assets/aistudio/
+
+# What the play tool saw (npm run play -- --pictures)
+tools/play/pictures/

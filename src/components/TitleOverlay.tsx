@@ -100,33 +100,6 @@ export function TitleOverlay({
       className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6"
       data-testid="home-tv-overlay"
     >
-      {onCh00 && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 bottom-[clamp(9rem,26vh,15rem)] z-30 pointer-events-none flex flex-col items-center gap-3 w-[min(92vw,640px)]"
-          data-testid="ch00-lower-third"
-        >
-          <p
-            className="pointer-events-none text-center bg-[#09101d]/80 backdrop-blur-sm border border-white/12 rounded-xl px-4 py-2.5 text-sm sm:text-base text-white shadow-xl"
-            data-testid="ch00-caption"
-            aria-live="polite"
-          >
-            <span className="font-mono-num text-amber-300 text-xs mr-2">CH 00 · {ch00!.placeName}</span>
-            {ch00!.caption}
-          </p>
-          <button
-            type="button"
-            data-testid="btn-ch00-step-off"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              ch00!.onStepOff();
-            }}
-            className="pointer-events-auto px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-display font-bold text-sm sm:text-base tracking-tight shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
-          >
-            Step off the ferry
-          </button>
-        </div>
-      )}
-
       {/* Top Broadcast Bar: Corner Channel Bug (Left) & Audio / People Guide Controls (Right) */}
       <div className="flex items-start justify-between gap-4" style={chromeStyle}>
         <div className="pointer-events-auto bg-[#09101d]/88 backdrop-blur-sm border border-white/14 rounded-xl px-4 py-3 shadow-xl max-w-md">
@@ -374,6 +347,35 @@ export function TitleOverlay({
           </aside>
         )}
       </div>
+
+      {/* CH 00 lower third: sits in the flow just above the deck, so it never covers it, and stays
+          at full opacity when the deck fades. */}
+      {onCh00 && (
+        <div
+          className="self-center mb-3 pointer-events-none flex flex-col items-center gap-3 w-[min(92vw,640px)]"
+          data-testid="ch00-lower-third"
+        >
+          <p
+            className="pointer-events-none text-center bg-[#09101d]/80 backdrop-blur-sm border border-white/12 rounded-xl px-4 py-2.5 text-sm sm:text-base text-white shadow-xl"
+            data-testid="ch00-caption"
+            aria-live="polite"
+          >
+            <span className="font-mono-num text-amber-300 text-xs mr-2">CH 00 · {ch00!.placeName}</span>
+            {ch00!.caption}
+          </p>
+          <button
+            type="button"
+            data-testid="btn-ch00-step-off"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              ch00!.onStepOff();
+            }}
+            className="pointer-events-auto px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-display font-bold text-sm sm:text-base tracking-tight shadow-lg transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+          >
+            Step off the ferry
+          </button>
+        </div>
+      )}
 
       {/* Bottom Broadcast Deck: Live Lower-Third Program Info + Channel Switcher + Enter World CTA */}
       <div

@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { minecraftArenaEngine, type MinecraftArenaState, type SettlerAgent } from '../shared/minecraftAiArena';
+import { autonomousCityEngine, type SettlementState } from '../shared/autonomousCityLogic';
 
 interface MinecraftAiArenaModalProps {
   onClose: () => void;
@@ -12,7 +13,8 @@ interface MinecraftAiArenaModalProps {
 
 export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
   const [snapshot, setSnapshot] = useState<MinecraftArenaState>(() => minecraftArenaEngine.getSnapshot());
-  const [activeTab, setActiveTab] = useState<'settlers' | 'bedwars' | 'console' | 'receipts'>('settlers');
+  const [faceState, setFaceState] = useState<SettlementState>(() => autonomousCityEngine.getSnapshot());
+  const [activeTab, setActiveTab] = useState<'settlers' | 'bedwars' | 'face' | 'console' | 'receipts'>('settlers');
   const [commandInput, setCommandInput] = useState('');
   const [selectedSettler, setSelectedSettler] = useState<SettlerAgent>(snapshot.settlers[0]);
 
@@ -75,12 +77,12 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-800 bg-slate-900/60 px-6 py-2 gap-2">
-          {(['settlers', 'bedwars', 'console', 'receipts'] as const).map((tab) => (
+        <div className="flex border-b border-slate-800 bg-slate-900/60 px-6 py-2 gap-2 overflow-x-auto">
+          {(['settlers', 'bedwars', 'face', 'console', 'receipts'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg capitalize transition ${
+              className={`px-4 py-2 text-xs font-semibold rounded-lg capitalize transition whitespace-nowrap cursor-pointer ${
                 activeTab === tab
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
@@ -88,6 +90,7 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
             >
               {tab === 'settlers' && '👥 12 Settler Models'}
               {tab === 'bedwars' && '🏰 Bed Wars & Civ Map'}
+              {tab === 'face' && '🏗️ Autonomous City Logic (FACE)'}
               {tab === 'console' && '💻 RCON & latest.log'}
               {tab === 'receipts' && '📜 War Receipts (111)'}
             </button>
@@ -260,6 +263,268 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
                   Send RCON
                 </button>
               </form>
+            </div>
+          )}
+
+          {/* TAB 3: AUTONOMOUS CITY LOGIC (FACE) */}
+          {activeTab === 'face' && (
+            <div className="space-y-6">
+              {/* Simulation Header & Status Bar */}
+              <div className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-amber-400 font-display">
+                        FRAYMUS Autonomous Civilization Engine (FACE)
+                      </h3>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono border border-emerald-500/30 uppercase">
+                        Phase: {faceState.activePhase}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30">
+                        {faceState.urbanCellCount} Replicable Cell(s)
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Continuous decentralized city operating loop: observe ➔ predict ➔ assess ➔ construct ➔ inspect ➔ twin update.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setFaceState(autonomousCityEngine.advanceSimulationDay())}
+                      className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition cursor-pointer"
+                    >
+                      ▶ Advance 1 Simulation Day
+                    </button>
+                    <button
+                      onClick={() => setFaceState(autonomousCityEngine.resetSimulation())}
+                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+
+                {/* Resource Metrics Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-2 border-t border-slate-800">
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Day & Ticks</div>
+                    <div className="text-base font-bold text-white font-mono">Day {faceState.day} <span className="text-xs text-slate-500">(#{faceState.tick})</span></div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Population / Cap</div>
+                    <div className="text-base font-bold text-amber-300 font-mono">{faceState.population} / {faceState.housingCapacity}</div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Food Reserves</div>
+                    <div className="text-base font-bold text-emerald-400 font-mono">{faceState.foodReserves}%</div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Energy Microgrid</div>
+                    <div className="text-base font-bold text-cyan-400 font-mono">{faceState.energyReserves}%</div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Materials / Voxel</div>
+                    <div className="text-base font-bold text-purple-400 font-mono">{faceState.constructionMaterials}%</div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400 font-mono">Ecology Health</div>
+                    <div className="text-base font-bold text-teal-400 font-mono">{faceState.ecologicalHealth}%</div>
+                  </div>
+                </div>
+
+                {/* Stress Test Simulator Actions */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <span className="text-slate-400 font-mono text-[11px]">Autonomous Rule Stress Tests:</span>
+                  <button
+                    onClick={() => setFaceState(autonomousCityEngine.triggerStressTest('energy_dip'))}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] hover:bg-cyan-900 transition"
+                  >
+                    ⚡ Energy Dip (&lt;25%)
+                  </button>
+                  <button
+                    onClick={() => setFaceState(autonomousCityEngine.triggerStressTest('housing_crunch'))}
+                    className="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 text-[11px] hover:bg-amber-900 transition"
+                  >
+                    🏘️ Housing Influx (&gt;85%)
+                  </button>
+                  <button
+                    onClick={() => setFaceState(autonomousCityEngine.triggerStressTest('resource_scarcity'))}
+                    className="px-2.5 py-1 rounded-lg bg-purple-950/60 border border-purple-500/40 text-purple-300 text-[11px] hover:bg-purple-900 transition"
+                  >
+                    🪵 Resource Scarcity
+                  </button>
+                  <button
+                    onClick={() => setFaceState(autonomousCityEngine.triggerStressTest('ecological_strain'))}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] hover:bg-emerald-900 transition"
+                  >
+                    🌱 Ecological Runoff
+                  </button>
+                </div>
+              </div>
+
+              {/* Two Column Layout: Distributed Architecture & Construction Priorities */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* 10 Distributed AI Agent Roles */}
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <span>🤖</span> Distributed Intelligence Architecture (10 Roles)
+                    </h4>
+                    <span className="text-[10px] text-amber-400 font-mono">Decentralized</span>
+                  </div>
+                  <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                    {faceState.agentRoles.map(role => (
+                      <div key={role.id} className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="font-bold text-white flex items-center gap-2">
+                            <span>{role.name}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                              {role.category}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">{role.responsibility}</div>
+                        </div>
+                        <div className="text-right">
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                            role.status === 'executing' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                            role.status === 'active' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                            'bg-slate-800 text-slate-400'
+                          }`}>
+                            {role.status}
+                          </span>
+                          <div className="text-[10px] text-slate-400 font-mono mt-1">{role.currentMetric}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Construction Projects & Dynamic Priorities */}
+                <div className="space-y-6">
+                  {/* Priority Scores */}
+                  <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 space-y-3">
+                    <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                      Current Construction Priorities (0-100 Score)
+                    </h4>
+                    <div className="space-y-2 text-xs">
+                      {[
+                        { label: 'Resource Workshop', val: faceState.priorities.resourceWorkshop, color: 'bg-purple-500' },
+                        { label: 'Residential Habitat', val: faceState.priorities.residentialBuilding, color: 'bg-amber-500' },
+                        { label: 'Food Production', val: faceState.priorities.foodProduction, color: 'bg-emerald-500' },
+                        { label: 'Energy Infrastructure', val: faceState.priorities.energyInfrastructure, color: 'bg-cyan-500' },
+                        { label: 'Water Treatment', val: faceState.priorities.waterTreatment, color: 'bg-blue-500' },
+                      ].map(p => (
+                        <div key={p.label} className="space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-slate-300">{p.label}</span>
+                            <span className="font-mono text-white font-bold">{p.val} / 100</span>
+                          </div>
+                          <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                            <div className={`${p.color} h-full transition-all duration-300`} style={{ width: `${p.val}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Active Projects */}
+                  <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 space-y-3">
+                    <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                      Active Modular Construction Projects
+                    </h4>
+                    <div className="space-y-2">
+                      {faceState.projects.map(proj => (
+                        <div key={proj.id} className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
+                          <div className="flex justify-between items-center">
+                            <div className="font-semibold text-white">{proj.name}</div>
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
+                              proj.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                            }`}>
+                              {proj.status === 'completed' ? '✓ Completed' : `${proj.progressPct}% Built`}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                            <div className="bg-amber-500 h-full" style={{ width: `${proj.progressPct}%` }} />
+                          </div>
+                          <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                            <span>Proposer: {proj.proposer}</span>
+                            <span>{proj.blueprintVoxelCount} Voxels</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Unified World Event Bus & Cognition Allocation */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                {/* 3-Tier Cognition Split */}
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                    Cognition Allocation Model
+                  </h4>
+                  <div className="space-y-3 text-xs">
+                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                      <div className="flex justify-between font-bold text-slate-200">
+                        <span>Routine Execution</span>
+                        <span className="text-emerald-400">85%</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">Walking, working, eating, sleeping, voxel building. Zero LLM latency.</p>
+                    </div>
+                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                      <div className="flex justify-between font-bold text-slate-200">
+                        <span>Lightweight Reasoning</span>
+                        <span className="text-cyan-400">12%</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">Local pathing, minor obstacles, task skill lookup.</p>
+                    </div>
+                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                      <div className="flex justify-between font-bold text-slate-200">
+                        <span>Deep Inference</span>
+                        <span className="text-amber-400">3%</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">Negotiation, civic invention, reflection and major construction proposals.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Unified World Event Stream */}
+                <div className="md:col-span-2 bg-slate-900/60 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                      Unified World Event Protocol Stream
+                    </h4>
+                    <span className="text-[10px] text-emerald-400 font-mono">Live Bus</span>
+                  </div>
+                  <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
+                    {faceState.events.map(ev => (
+                      <div key={ev.eventId} className="bg-slate-950 p-2.5 rounded-lg border border-slate-800/80 flex items-center justify-between text-xs font-mono">
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-500">{ev.eventId}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">{ev.actorId}</span>
+                          <span className="text-emerald-400">{ev.type}</span>
+                        </div>
+                        <span className="text-slate-400 text-[11px] truncate max-w-[280px]">
+                          {JSON.stringify(ev.payload)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* FRAYMUS GENESIS-001 Instruction Banner */}
+              <div className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs text-amber-200/90 leading-relaxed">
+                <strong className="text-amber-400 font-bold block mb-1">FRAYMUS GENESIS-001 INSTRUCTION CHARTER:</strong>
+                &ldquo;This world is your home. Explore it, survive, learn, cooperate and establish a civilization. You may construct buildings, develop professions, form institutions and create collective rules within the physical and operational boundaries of this world. Your future is not predetermined.&rdquo;
+              </div>
+
             </div>
           )}
 

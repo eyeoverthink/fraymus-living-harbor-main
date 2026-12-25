@@ -1550,9 +1550,9 @@ export function WorkstationModal({
                         const hasLocalReturn = Boolean(decodePassport(res.receipt.passportHash)?.back);
                         setPassportFeedback(
                           (res.idempotentReplay
-                            ? `Idempotent replay (${res.receipt.travelId}): 0 extra CR charged. Verified departure URL ready.`
-                            : `Stamped ${res.receipt.passportId}: paid $${res.receipt.fareCharged} CR to ${res.receipt.ferryAccount}. Local purse $${res.receipt.walletAfterFare} CR retained; passport carries $0 CR.`) +
-                          (hasLocalReturn ? ' Local return address included.' : ' Return blocked: only a loopback source address is allowed.'),
+                            ? `Passport ready! Your travel pass for ${destWorld.replace(/_/g, ' ')} is stamped.`
+                            : `Passport stamped for ${destWorld.replace(/_/g, ' ')}! Paid $${res.receipt.fareCharged} at Pier 1. Your wallet ($${res.receipt.walletAfterFare}) stays safe right here in Harborblock.`) +
+                          (hasLocalReturn ? ' Return route linked.' : ''),
                         );
                         setCopiedPass(false);
                       } else {

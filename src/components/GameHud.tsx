@@ -203,6 +203,7 @@ export function GameHud({
 
   const gadgetSpec = GADGET_SPECS[hud.activeGadget];
   const [boardOpen, setBoardOpen] = useState(false);
+  const [missionDocked, setMissionDocked] = useState(true);
   const focus = hudFocus({
     mode: playMode,
     phoneOpen: frayPhoneOpen,
@@ -870,14 +871,24 @@ export function GameHud({
       {/* Compact Act I-III Story Mission Tracker (Top-Right below Utility Strip, auto-hides when FrayPhone opens) */}
       {focus.mission && !hud.cinematicMode && (
         <div
-          className="fixed top-[68px] right-4 z-10 pointer-events-auto hidden sm:block w-[276px]"
+          className={`${missionDocked ? 'fixed top-[68px] right-4' : 'absolute top-28 right-28'} z-10 pointer-events-auto hidden sm:block w-[276px] transition-all`}
           data-testid="mission-tracker"
         >
-          <div className="bg-[#0c1422]/94 border border-amber-400/35 rounded-xl p-3 shadow-xl space-y-2">
+          <div className="bg-[#0c1422]/96 backdrop-blur-md border border-amber-400/45 rounded-2xl p-3.5 shadow-2xl space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-amber-300">
-                {hud.campaign.actTitle} · Day {hud.campaign.dayNumber}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  title={missionDocked ? 'Undock / Float card' : 'Dock card'}
+                  onClick={() => setMissionDocked((d) => !d)}
+                  className="w-4 h-4 rounded bg-amber-500/20 hover:bg-amber-500/40 border border-amber-400/50 flex items-center justify-center text-[9px] text-amber-300 font-bold cursor-pointer"
+                >
+                  {missionDocked ? '⇲' : '📌'}
+                </button>
+                <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-amber-300">
+                  {hud.campaign.actTitle} · Day {hud.campaign.dayNumber}
+                </span>
+              </div>
               <span className="font-mono-num text-[10px] text-teal-300 font-bold">
                 #{hud.campaign.playerRank}/11 · {hud.campaign.completedCount}/{hud.campaign.totalSteps}
               </span>

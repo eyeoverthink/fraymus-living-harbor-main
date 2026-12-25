@@ -138,10 +138,8 @@ describe('PersonalPhoneEngine — Messages, Invitations, Named Friends & Ride Ca
       skillsSummary: 'walk 7, carry 4, drive 2, talk 6',
     });
     assert.ok(depSms);
-    assert.ok(depSms!.message.text.includes('-$4 CR'));
-    assert.ok(depSms!.message.text.includes('civic-ferry'));
-    assert.ok(depSms!.message.text.includes('Local purse retained: $636 CR'));
-    assert.ok(depSms!.message.text.includes('passport carries $0 CR'));
+    assert.ok(depSms!.message.text.includes('Paid $4 at Pier 1'));
+    assert.ok(depSms!.message.text.includes('Your local savings of $636 stay safe right here in Harborblock!'));
     assert.ok(depSms!.message.text.includes('08:45'));
     assert.equal(phone.getSnapshot().unreadMessages, beforeUnread + 1);
     assert.equal(phone.getSnapshot().latestToast?.fromId, 'sora');

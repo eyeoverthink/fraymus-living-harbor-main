@@ -847,8 +847,8 @@ export class PersonalPhoneEngine {
     const skillsPart = event.skillsSummary ? ` Skills synced: ${event.skillsSummary}.` : '';
     const text =
       event.kind === 'departure'
-        ? `Ferry Receipt${passTag} (${event.timeLabel}): Boarded for ${cleanWorld}. Fare -$${event.farePaid} CR credited to ${event.ferryAccount}. Local purse retained: $${event.walletCredits} CR; passport carries $0 CR.${skillsPart}`
-        : `Harbor Arrival${passTag} (${event.timeLabel}): Welcome ${event.holderName} from ${cleanWorld}! Cross-world passport verified (fare $${event.farePaid} CR -> ${event.ferryAccount}). Local purse unchanged: $${event.walletCredits} CR (no imported funds).${skillsPart}`;
+        ? `Ferry Ticket (${event.timeLabel}): Stamped for ${cleanWorld}. Paid $${event.farePaid} at Pier 1. Your local savings of $${event.walletCredits} stay safe right here in Harborblock!${skillsPart}`
+        : `Welcome back to Harborblock (${event.timeLabel})! Your journey from ${cleanWorld} went smoothly. Your local wallet ($${event.walletCredits}) is unchanged.${skillsPart}`;
 
     const message: PhoneMessage = {
       id: `m-ferry-${++this.msgCounter}`,

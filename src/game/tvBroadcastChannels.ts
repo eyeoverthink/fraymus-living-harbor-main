@@ -5,7 +5,7 @@
 
 import type { LivingPersona, PersonaLifeSnapshot, PersonaSlug } from './personaLifeEngine.ts';
 
-export type HomeTvChannelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type HomeTvChannelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export interface HomeTvChannelSpec {
   channel: HomeTvChannelNumber;
@@ -106,6 +106,18 @@ export const HOME_TV_CHANNELS: readonly HomeTvChannelSpec[] = [
     lookAt: { x: -7.6, y: 2.0, z: 7.8 },
     orbitRadius: 4.0,
     orbitSpeed: 0.21,
+  },
+  {
+    channel: 8,
+    code: 'CH 08',
+    name: 'Nordic Fjord',
+    programTitle: 'Screen-Saver Fjord · Lofoten Peak & Rorbu Cabins',
+    tagline: 'Snow-capped peaks, glassy reflective fjord water, red rorbu cabins, and autonomous screen-saver spawn.',
+    district: 'Lofoten Fjord Sanctuary',
+    cameraPos: { x: -18.5, y: 9.2, z: -10.0 },
+    lookAt: { x: -18.5, y: 1.5, z: -16.5 },
+    orbitRadius: 5.2,
+    orbitSpeed: 0.18,
   },
 ];
 

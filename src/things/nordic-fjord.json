@@ -1,0 +1,48 @@
+{
+  "format": "fraymus-thing-v1",
+  "id": "nordic-fjord-lofoten",
+  "name": "Nordic Fjord Screen-Saver",
+  "about": "Generated autonomously from your PC screen-saver: majestic snow-capped peaks, glassy fjord waters, red rorbu cabins, and wooden pier.",
+  "parts": {
+    "place": {
+      "x": -18.5,
+      "z": -16.5,
+      "turn": 45
+    },
+    "shop": {
+      "kind": "cafe",
+      "owner": "town",
+      "opens": 6,
+      "closes": 22,
+      "till": 150
+    },
+    "goods": [
+      {
+        "id": "arctic-coffee",
+        "name": "Arctic Berry Brew",
+        "price": 5,
+        "stock": 50,
+        "look": "coffee",
+        "use": { "need": "energy", "amount": 25 }
+      },
+      {
+        "id": "smoked-salmon",
+        "name": "Fjord Smoked Salmon",
+        "price": 8,
+        "stock": 35,
+        "look": "food",
+        "use": { "need": "food", "amount": 35 }
+      }
+    ],
+    "shapes": [
+      {"shape":"box","of":"stone","at":[0,0,0],"size":[8,0.3,5],"turn":[0,0,0],"color":"#3d7f9c"},
+      {"shape":"box","of":"boards","at":[-2,0.3,0],"size":[3.5,2.4,3.2],"turn":[0,0,0],"color":"#a8323f"},
+      {"shape":"roof","of":"slate","at":[-2,2.7,0],"size":[4.1,1.2,3.6],"turn":[0,0,0],"color":"#2b2a3c"},
+      {"shape":"box","of":"boards","at":[2.2,0.3,0.5],"size":[3,2.2,2.8],"turn":[0,0,0],"color":"#f3e4c8"},
+      {"shape":"roof","of":"slate","at":[2.2,2.5,0.5],"size":[3.6,1.0,3.2],"turn":[0,0,0],"color":"#57606f"},
+      {"shape":"box","of":"planks","at":[0,0.2,2.6],"size":[1.2,0.18,4.5],"turn":[0,0,0],"color":"#8a5f42"},
+      {"shape":"lamp","of":"glow","at":[-2,2.1,1.7],"size":[0.3,0.4,0.3],"turn":[0,0,0],"color":"#ffc46e"},
+      {"shape":"sign","of":"paint","which":"Lofoten Fjord","at":[0,2.6,1.7],"size":[3.2,0.5,0.12],"turn":[0,0,0],"color":"#17142a","second":"#ffc46e"}
+    ]
+  }
+}

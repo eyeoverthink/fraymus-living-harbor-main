@@ -197,7 +197,9 @@ import {
   buildCommuterFerryModel,
   buildFrostspireCityTerrain,
   buildGrandSuspensionBridge,
+  buildOaklandWaterfrontDistrict,
   type BridgeRefs,
+  type OaklandDistrictRefs,
   type SecondCityRefs,
 } from './multiCityModels';
 import {
@@ -550,6 +552,7 @@ export class DioramaEngine {
 
   // Multi-City World: Frostspire Crossing, Grand Strait Suspension Bridge & Inter-City Ferries
   private secondCityRefs!: SecondCityRefs;
+  private oaklandRefs!: OaklandDistrictRefs;
   private bridgeRefs!: BridgeRefs;
   private ferries: Array<{ mesh: THREE.Group; routeIndex: 0 | 1 }> = [];
   private cityClimates: Record<CityId, CityClimateState> = createDefaultCityClimates();
@@ -820,6 +823,9 @@ export class DioramaEngine {
 
     this.secondCityRefs = buildFrostspireCityTerrain(this.textures);
     this.scene.add(this.secondCityRefs.group);
+
+    this.oaklandRefs = buildOaklandWaterfrontDistrict(this.textures);
+    this.scene.add(this.oaklandRefs.group);
 
     this.bridgeRefs = buildGrandSuspensionBridge(this.textures);
     this.scene.add(this.bridgeRefs.group);
@@ -1812,12 +1818,15 @@ export class DioramaEngine {
     this.sunLight.intensity = sunIntensity;
     this.hemiLight.intensity = hemiInt;
 
-    // Update streetlamps & windows across Harborblock, Bridge, and Frostspire
+    // Update streetlamps & windows across Harborblock, Bridge, Frostspire, and Oakland Estuary
     this.envRefs.lampBulbs.forEach((m) => {
       m.emissiveIntensity = lampEmissive;
     });
     this.secondCityRefs.lampBulbs.forEach((m) => {
       m.emissiveIntensity = Math.max(lampEmissive, 0.55);
+    });
+    this.oaklandRefs.lampBulbs.forEach((m) => {
+      m.emissiveIntensity = Math.max(lampEmissive, 0.65);
     });
     this.bridgeRefs.lampBulbs.forEach((m) => {
       m.emissiveIntensity = Math.max(lampEmissive, 0.55);
@@ -1873,7 +1882,7 @@ export class DioramaEngine {
       (m.material as THREE.MeshStandardMaterial).color.setHex(fsGroundHex);
     });
 
-    // Regional ocean tint (warmer turquoise around Harborblock, deeper glacial fjord blue near Frostspire)
+    // Regional ocean tint & dynamic sunset/night water reflection shader emissives
     const baseWaterHex =
       weather === 'storm'
         ? 0x0f3b52
@@ -1883,7 +1892,25 @@ export class DioramaEngine {
             ? 0x0a2540
             : WORLD_CITIES.harborblock.waterHex;
     _colorA.setHex(baseWaterHex).lerp(_colorB.setHex(WORLD_CITIES.frostspire.waterHex), this.activeClimateBlend * 0.65);
-    (this.envRefs.waterMesh.material as THREE.MeshStandardMaterial).color.copy(_colorA);
+    const waterMat = this.envRefs.waterMesh.material as THREE.MeshStandardMaterial;
+    waterMat.color.copy(_colorA);
+
+    if (timeOfDay === 'sunset') {
+      waterMat.emissive.setHex(0xd97352);
+      waterMat.emissiveIntensity = 0.45;
+      waterMat.roughness = 0.12;
+      waterMat.metalness = 0.55;
+    } else if (timeOfDay === 'night') {
+      waterMat.emissive.setHex(0x0a2540);
+      waterMat.emissiveIntensity = 0.55;
+      waterMat.roughness = 0.10;
+      waterMat.metalness = 0.65;
+    } else {
+      waterMat.emissive.setHex(0x0284c7);
+      waterMat.emissiveIntensity = 0.15;
+      waterMat.roughness = 0.15;
+      waterMat.metalness = 0.45;
+    }
 
     if (rebuildTrees) {
       this.rebuildTreesForSeason();
@@ -7556,6 +7583,10 @@ export class DioramaEngine {
       activeCityBiome: activeCityDef.biome,
       activeTemperatureC: this.activeTemperatureC,
       cityClimates: {
+        san_francisco: { ...this.cityClimates.san_francisco },
+        oakland: { ...this.cityClimates.oakland },
+        berkeley: { ...this.cityClimates.berkeley },
+        silicon_valley: { ...this.cityClimates.silicon_valley },
         harborblock: { ...this.cityClimates.harborblock },
         frostspire: { ...this.cityClimates.frostspire },
       },

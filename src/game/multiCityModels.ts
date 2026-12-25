@@ -823,7 +823,25 @@ export function buildGrandSuspensionBridge(textures: ProceduralTexturePack): Bri
     }
   }
 
-  // 5. Warm Bridge Deck Streetlamps
+  // 5. Bay Bridge LED String Illumination along Main Suspension Cables
+  const bridgeLedMat = new THREE.MeshStandardMaterial({
+    color: 0xfffbeb,
+    emissive: new THREE.Color(0xfbbf24),
+    emissiveIntensity: 1.5,
+    roughness: 0.15,
+  });
+  lampBulbs.push(bridgeLedMat);
+  for (const side of [-1, 1]) {
+    const cz = side * 3.25;
+    for (let sx = x0 + 1.2; sx <= x1 - 1.2; sx += 1.5) {
+      const sy = sampleCableY(sx);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), bridgeLedMat);
+      led.position.set(sx, sy + 0.04, cz);
+      group.add(led);
+    }
+  }
+
+  // 6. Warm Bridge Deck Streetlamps
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.72 });
   for (const lx of [22.0, 32.8, 38.0, 43.2, 54.0]) {
     const ly = bridgeHeightAt(lx);
@@ -846,6 +864,59 @@ export function buildGrandSuspensionBridge(textures: ProceduralTexturePack): Bri
   }
 
   return { group, deckMeshes, lampBulbs, beaconMats };
+}
+
+export interface OaklandDistrictRefs {
+  group: THREE.Group;
+  lampBulbs: THREE.MeshStandardMaterial[];
+}
+
+/**
+ * Builds Oakland & East Bay Estuary Waterfront District (Jack London Square & Port Warehouses)
+ * featuring glowing warm architectural windows and evening wharf illumination.
+ */
+export function buildOaklandWaterfrontDistrict(textures: ProceduralTexturePack): OaklandDistrictRefs {
+  const OX = 45.0;
+  const OZ = 2.0;
+  const group = new THREE.Group();
+  group.name = 'oakland_waterfront_district';
+  const lampBulbs: THREE.MeshStandardMaterial[] = [];
+
+  const brickMat = new THREE.MeshStandardMaterial({
+    color: 0x824a35,
+    map: textures.stoneMap,
+    roughness: 0.82,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: new THREE.Color(0xfbbf24),
+    emissiveIntensity: 0.85,
+    roughness: 0.2,
+  });
+  lampBulbs.push(glassMat);
+
+  const warehouse = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.2, 5.2), brickMat);
+  warehouse.position.set(OX, 2.1, OZ);
+  warehouse.castShadow = true;
+  warehouse.receiveShadow = true;
+  group.add(warehouse);
+
+  // Warm architectural windows along the Oakland estuary waterfront
+  for (let wx = -3.2; wx <= 3.2; wx += 1.6) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.15), glassMat);
+    win.position.set(OX + wx, 2.3, OZ + 2.68);
+    group.add(win);
+    const winBack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.15), glassMat);
+    winBack.position.set(OX + wx, 2.3, OZ - 2.68);
+    group.add(winBack);
+  }
+
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 5.0, 10), brickMat);
+  tower.position.set(OX + 5.2, 2.5, OZ - 2.0);
+  tower.castShadow = true;
+  group.add(tower);
+
+  return { group, lampBulbs };
 }
 
 /**

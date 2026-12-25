@@ -149,10 +149,12 @@ export function buildDioramaTerrain(textures: ProceduralTexturePack): DioramaEnv
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x0e6b8c,
-    roughness: 0.22,
-    metalness: 0.35,
+    roughness: 0.15,
+    metalness: 0.45,
     bumpMap: textures.waterBump,
     bumpScale: 0.16,
+    emissive: new THREE.Color(0x0284c7),
+    emissiveIntensity: 0.15,
   });
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.set(38, -0.35, 0);

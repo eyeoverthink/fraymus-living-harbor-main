@@ -12,6 +12,8 @@ import { FrayPhoneDrawer, type MainPhoneTab } from './components/FrayPhoneDrawer
 import { WorkstationModal, type WorkstationTabId } from './components/WorkstationModal';
 import { PersonaLifeModal } from './components/PersonaLifeModal';
 import { MinecraftAiArenaModal } from './components/MinecraftAiArenaModal';
+import { BlenderAiStudioModal } from './components/BlenderAiStudioModal';
+import { RealisticRenderPanel } from './components/RealisticRenderPanel';
 import { KeepYourReceiptPanel } from './components/KeepYourReceiptPanel';
 import { ReturnReceiptCard } from './components/ReturnReceiptCard';
 import { FerryDeskDrop } from './components/FerryDeskDrop';
@@ -190,6 +192,8 @@ export default function App() {
   const [workstationTab, setWorkstationTab] = useState<WorkstationTabId>('places');
   const [personaLifeOpen, setPersonaLifeOpen] = useState(false);
   const [minecraftArenaOpen, setMinecraftArenaOpen] = useState(false);
+  const [blenderStudioOpen, setBlenderStudioOpen] = useState(false);
+  const [realisticRenderOpen, setRealisticRenderOpen] = useState(false);
   const [ferryDesk, setFerryDesk] = useState<{ open: boolean; file: File | null }>({ open: false, file: null });
 
   const phaseRef = useRef<GamePhase>(phase);
@@ -960,19 +964,39 @@ export default function App() {
       )}
 
       {phase === 'playing' && (
-        <div className="absolute top-4 right-4 z-40">
+        <div className="absolute top-4 right-4 z-40 flex items-center gap-2">
+          <button
+            onClick={() => setRealisticRenderOpen(true)}
+            className="px-4 py-2.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/50 rounded-xl text-emerald-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
+          >
+            <span>📐</span> Realistic Render SOP
+          </button>
+          <button
+            onClick={() => setBlenderStudioOpen(true)}
+            className="px-4 py-2.5 bg-slate-900/90 hover:bg-slate-800 border border-amber-500/50 rounded-xl text-amber-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
+          >
+            <span>🎬</span> Blender AI Movie Studio
+          </button>
           <button
             onClick={() => setMinecraftArenaOpen(true)}
             className="px-4 py-2.5 bg-amber-950/80 hover:bg-amber-900 border border-amber-500/50 rounded-xl text-amber-300 font-bold text-xs shadow-xl flex items-center gap-2 backdrop-blur-md transition cursor-pointer"
           >
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-            ⚡ Fraymus Minecraft AI Arena (12 Models)
+            ⚡ Fraymus Minecraft AI Arena
           </button>
         </div>
       )}
 
       {phase === 'playing' && minecraftArenaOpen && (
         <MinecraftAiArenaModal onClose={() => setMinecraftArenaOpen(false)} />
+      )}
+
+      {phase === 'playing' && blenderStudioOpen && (
+        <BlenderAiStudioModal hud={hud} onClose={() => setBlenderStudioOpen(false)} />
+      )}
+
+      {phase === 'playing' && realisticRenderOpen && (
+        <RealisticRenderPanel hud={hud} onClose={() => setRealisticRenderOpen(false)} />
       )}
 
       {phase === 'paused' && (

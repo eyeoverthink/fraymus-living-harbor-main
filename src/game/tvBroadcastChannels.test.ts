@@ -12,15 +12,20 @@ test('tvBroadcastChannels includes Channel 8 Nordic Fjord screen-saver', () => {
   assert.strictEqual(next, 8);
 
   const mockLife: PersonaLifeSnapshot = {
-    dayNumber: 1,
-    minuteOfDay: 540,
+    clockMinuteOfDay: 540,
     formattedTime: '09:00 AM',
-    weather: 'clear',
-    temperatureC: 18,
     personas: [],
     activeMoveIns: [],
     activeStudyGroups: [],
-    commons: { toolLibraryBorrows: 5, solidarityIndex: 72 },
+    timeline: [],
+    commons: {
+      solidarityIndex: 72,
+      sharedFundCredits: 120,
+      toolLibraryBorrows: 5,
+      communityMealsServed: 24,
+      moveInsCompleted: 2,
+      activeMutualAidNote: 'Tool library borrowing active',
+    },
   };
 
   const pose = computeTvCameraPose(8, 0, mockLife, 'tamsin-wrey');

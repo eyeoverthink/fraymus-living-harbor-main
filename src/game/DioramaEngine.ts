@@ -79,6 +79,12 @@ import {
   type GlbOverrideSlot,
   type LoadedGlbAsset,
 } from './glbLoader';
+import { collectGpuResources } from './glbLoader';
+import { openThings, shopToThing, type SharedThing } from '../shared/things.ts';
+import { drawThing } from '../shared/drawThing.ts';
+import { readShelf, writeShelf, type KeptAsset, type KeptSpot } from '../shared/assetShelf.ts';
+import { repoThings } from '../shared/repoThings.ts';
+import { tickThings, type LiveThing } from '../shared/systems.ts';
 import {
   GpuResourceRefPool,
   SCENE_MANIFEST_STORAGE_KEY,
@@ -281,6 +287,22 @@ import {
   stepTvChannel,
   type HomeTvChannelNumber,
 } from './tvBroadcastChannels';
+import {
+  DUSK_LANDMARKS,
+  KEEP_RECEIPT_STORAGE_KEY,
+  KeepYourReceiptEngine,
+} from './keepYourReceiptEngine';
+import {
+  FOURTEEN_FIRST_BASEMENT_COORDS,
+  buildKeepYourReceiptModels,
+  type KeepYourReceiptModelsHandle,
+} from './keepYourReceiptModels';
+import {
+  buildDownloadableOtioTimeline,
+  buildPortableCitySaveEnvelope,
+  parsePortableCitySaveEnvelope,
+  triggerUtf8JsonDownload,
+} from './portableExports';
 
 // Reusable scratch math objects — zero GC inside render loop
 const _vec3A = new THREE.Vector3();
@@ -502,6 +524,11 @@ export class DioramaEngine {
 
   // Imported GLB2 staged assets, accepted SceneManifest (separate from world save) & ref-counted GPU pool
   private loadedGlbAssets = new Map<string, LoadedGlbAsset>();
+  private keptAssets = new Map<string, KeptAsset>();
+  private shelfReady = false;
+  private thingParts = new Map<string, Record<string, unknown>>();
+  private thingsDay = 0;
+  private thingsHour = 0;
   private glbOverrides: Partial<Record<'lighthouse' | 'boat' | 'tree', string>> = {};
   private activeGlbPropId: string | null = null;
   private manifestStore: SceneManifestStoreState = createInitialSceneManifestStore();
@@ -597,6 +624,10 @@ export class DioramaEngine {
   private tvCameraSmoothLook = new THREE.Vector3(10.5, 2.8, -1.5);
   private tvCameraInitialized = false;
 
+  // "Keep Your Receipt" Parallel Dusk Universe (Shop Memory, AI Cartoon You, Two Pis, 14 First St Basement)
+  private keepReceipt!: KeepYourReceiptEngine;
+  private keepReceiptModels!: KeepYourReceiptModelsHandle;
+
   // Input
   private keys = new Set<string>();
   private justPressed = new Set<string>();
@@ -655,11 +686,15 @@ export class DioramaEngine {
     this.boundHashChange = () => this.tryImportHashTravelPacket();
 
     this.agentBusy = new AgentBusyEngine(this.screenwriter.getSnapshot().cast);
+    this.keepReceipt = new KeepYourReceiptEngine(
+      typeof window !== 'undefined' ? window.localStorage.getItem(KEEP_RECEIPT_STORAGE_KEY) : null,
+    );
     this.hydratePersonalPhone();
     this.initRendererAndScene();
     this.rebuildAllDynamicMeshes();
     this.applyAtmosphereVisuals(true);
     this.tryImportHashTravelPacket();
+    void this.openShelf();
     this.bindEvents();
     this.emitHudSnapshot();
 
@@ -1019,6 +1054,18 @@ export class DioramaEngine {
 
     this.logger.info('DioramaEngine', 'Initialized Harborblock world, 10-cast Commonwealth ensemble, VoltGlide docks & Screenwriter AI.');
     this.mountFlatpackDepotAndLivingPersonas();
+
+    // Mount Parallel Dusk Universe ("Keep Your Receipt": Mina's Dusk Soup, 14 First St, Two Pis, AI Cartoon You & Subterranean Receipt Wall)
+    this.keepReceiptModels = buildKeepYourReceiptModels(groundHeightAt);
+    this.scene.add(this.keepReceiptModels.overworldGroup);
+    this.scene.add(this.keepReceiptModels.basementGroup);
+    const initKr = this.keepReceipt.getSnapshot();
+    this.keepReceiptModels.updateReceiptWall(initKr.receipts, initKr.newcomerName);
+    this.keepReceiptModels.cartoonYouGroup.position.set(
+      initKr.cartoonYou.x,
+      groundHeightAt(initKr.cartoonYou.x, initKr.cartoonYou.z),
+      initKr.cartoonYou.z,
+    );
 
     // Hero Player Avatar (Mario cap + Sims plumbob + toggleable VoltGlide E-Scooter!)
     this.playerMesh = buildCitizenModel(
@@ -1419,7 +1466,124 @@ export class DioramaEngine {
     }
   }
 
-  private mountCustomGlbProp(asset: LoadedGlbAsset, x: number, z: number, animate = true) {
+  // ---- Shared things: files from the makers, the island and Fraymus City (src/shared)
+  private addThing(thing: SharedThing): LoadedGlbAsset {
+    const drawn = drawThing(thing.solids);
+    // This city is built toy-sized, so a wide building from another world is made smaller to fit a lot here.
+    const LOT = 5.5;
+    const size = new THREE.Box3().setFromObject(drawn.group).getSize(new THREE.Vector3());
+    drawn.group.scale.setScalar(Math.min(1, LOT / Math.max(size.x, size.z, 0.01)));
+    const template = new THREE.Group();
+    template.add(drawn.group);
+    const id = `thing-${thing.id}`;
+    const box = new THREE.Box3().setFromObject(drawn.group).getSize(new THREE.Vector3());
+    const triangles = Math.round(drawn.triangles);
+    const bytes = JSON.stringify(thing.raw).length;
+    const fit = { mode: 'height' as const, target: Math.max(0.1, Math.round(box.y * 100) / 100) };
+    const asset: LoadedGlbAsset = {
+      id, sha256: id, name: thing.name, slot: 'prop', tripoOrientationFix: false,
+      template, triangleCount: triangles, bytes, fit,
+      finalDimensions: { x: box.x, y: box.y, z: box.z },
+      assetRef: { assetId: id, sha256: id, version: '1', role: 'prop', bytes, triangles, sourceTaskId: 'shared-thing', status: 'staged', fit, name: thing.name },
+      preflight: {} as LoadedGlbAsset['preflight'],
+      gpuResources: collectGpuResources(drawn.group),
+    };
+    this.loadedGlbAssets.set(asset.id, asset);
+    const parts = (thing.raw as { parts?: unknown }).parts;
+    if (parts && !Array.isArray(parts)) this.thingParts.set(asset.id, parts as Record<string, unknown>);
+    return asset;
+  }
+
+  // What the things do: shops sell, balloons fly. See src/shared/systems.ts
+  private updateThings(dt: number) {
+    const live: LiveThing[] = [];
+    this.customPropMeshes.forEach((m) => { if (m.userData.live) live.push(m.userData.live); });
+    if (!live.length) return;
+    const hour = this.transit.clock.getHours();
+    if (hour < this.thingsHour) this.thingsDay += 1;
+    this.thingsHour = hour;
+    tickThings(live, { hour, day: this.thingsDay, sell: (price) => { this.world.cash += price; } }, dt);
+  }
+
+  // First what is in the project, then what this visitor brought in.
+  private async openShelf() {
+    const repo = repoThings();
+    repo.problems.forEach((p) => console.warn(`[things] ${p}`));
+    for (const t of repo.things) {
+      const asset = this.addThing(t);
+      if (t.place) this.mountCustomGlbProp(asset, t.place.x, t.place.z, false, t.place.turn, true);
+    }
+    try {
+      const shelf = await readShelf();
+      for (const kept of shelf.assets) {
+        if (this.disposed) return;
+        try {
+          if (kept.kind === 'thing') openThings(kept.data as string, kept.name).things.forEach((t) => this.addThing(t));
+          else {
+            const asset = await parseGlbArrayBuffer((kept.data as ArrayBuffer).slice(0), kept.name, kept.slot, kept.tripoFix, this.textures);
+            asset.id = kept.id;
+            // What the owner approved before the reload is still approved, and goes back into its slot.
+            const known = this.manifestStore.catalog[asset.sha256];
+            if (known) asset.assetRef = { ...asset.assetRef, ...known };
+            this.loadedGlbAssets.set(kept.id, asset);
+            if (kept.slot !== 'prop' && this.manifestStore.current.slots[kept.slot] === asset.sha256) {
+              this.glbOverrides[kept.slot] = kept.id;
+              this.applyManifestSlotToWorld(kept.slot);
+            }
+          }
+          this.keptAssets.set(kept.id, kept);
+        } catch (err) {
+          console.warn(`[shelf] ${kept.name} could not be opened`, err);
+        }
+      }
+      for (const s of shelf.spots) {
+        const asset = this.loadedGlbAssets.get(s.assetId);
+        if (asset) this.mountCustomGlbProp(asset, s.x, s.z, false, s.turn);
+      }
+    } catch (err) {
+      console.warn('[shelf] This browser does not keep models', err);
+    }
+    this.shelfReady = true;
+    this.emitHudSnapshot();
+  }
+
+  private keepShelf() {
+    if (!this.shelfReady) return;
+    const spots: KeptSpot[] = [];
+    this.customPropMeshes.forEach((m) => {
+      if (!m.userData.fromProject) spots.push({ assetId: m.userData.assetId, x: m.position.x, z: m.position.z, turn: (m.rotation.y * 180) / Math.PI });
+    });
+    writeShelf({ version: 1, assets: [...this.keptAssets.values()], spots }).catch(() => {
+      this.lastFeedback = 'This browser could not keep that model. It is gone after a reload.';
+      this.emitHudSnapshot();
+    });
+  }
+
+  private importThingText(text: string, fileName: string): LoadedGlbAsset {
+    const { things, problems } = openThings(text, fileName);
+    if (!things.length) throw new Error(problems.join(' ') || 'There is nothing in that file.');
+    things.forEach((t, i) => {
+      const id = `thing-${t.id}`;
+      if (this.loadedGlbAssets.has(id)) this.removeGlbAsset(id);
+      const asset = this.addThing(t);
+      this.keptAssets.set(id, { id, name: t.name, slot: 'prop', tripoFix: false, kind: 'thing', data: JSON.stringify(t.raw) });
+      this.mountCustomGlbProp(asset, 3.5 + i * 12, 4.5, true);
+      this.activeGlbPropId = id;
+    });
+    this.activeTool = 'custom_glb';
+    this.playMode = 'build';
+    this.lastFeedback = `Brought in ${things.map((t) => t.name).join(', ')}. Click the island to place more.${problems.length ? ` Left out: ${problems.join(' ')}` : ''}`;
+    soundEngine.playPromptMagic();
+    this.emitHudSnapshot();
+    return this.loadedGlbAssets.get(`thing-${things[things.length - 1].id}`)!;
+  }
+
+  // Your shops as files the makers and Fraymus City open
+  public shopsAsThings(): string {
+    return `${JSON.stringify(this.world.shops.map((s) => shopToThing(s)), null, 2)}\n`;
+  }
+
+  private mountCustomGlbProp(asset: LoadedGlbAsset, x: number, z: number, animate = true, turn = 0, fromProject = false) {
     const id = this.nextId('glbprop');
     const mesh = asset.template.clone(true) as THREE.Group;
     mesh.position.set(x, groundHeightAt(x, z), z);
@@ -1430,9 +1594,14 @@ export class DioramaEngine {
       entityId: id,
       assetId: asset.id,
       activeGpuAssetKey: gpuKey,
+      fromProject,
     };
+    mesh.rotation.y = (turn * Math.PI) / 180;
     this.customPropsGroup.add(mesh);
     this.customPropMeshes.set(id, mesh);
+    const parts = this.thingParts.get(asset.id);
+    if (parts) mesh.userData.live = { id, parts, body: mesh.children[0], memory: {} };
+    this.keepShelf();
     if (animate) {
       this.queuePopAnim(mesh, 1);
       this.spawnBurst(x, 1.8, z, 0x38bdf8, 12);
@@ -1874,32 +2043,39 @@ export class DioramaEngine {
     this.nearUnderGridTerminalId = null;
     this.nearUnderGridExit = false;
 
-    // Surface either at the paired Harbor Tunnel across the strait or right beside the plaza tunnel
+    // Surface in an unobstructed open street promenade (never backing camera into the teal-domed harbor structure)
     const pipes = this.world.marioProps.filter((p) => p.kind === 'warp_pipe');
-    let destX = this.underGridReturnPos.x;
-    let destZ = this.underGridReturnPos.z;
+    let destX = 0;
+    let destZ = 6.8;
     let destLabel = 'Harborblock Waterfront';
     if (pipes.length >= 2 && this.underGridEntryPipeId) {
       const idx = pipes.findIndex((p) => p.id === this.underGridEntryPipeId);
       const paired = pipes[(Math.max(0, idx) + 1) % pipes.length];
-      destX = paired.x + 2.2;
-      destZ = paired.z + 1.8;
-      destLabel = WORLD_CITIES[getCityAtPoint(paired.x, paired.z)].name;
-    } else if (pipes.length > 0) {
-      destX = pipes[0].x + 2.2;
-      destZ = pipes[0].z + 1.8;
-      destLabel = WORLD_CITIES[getCityAtPoint(pipes[0].x, pipes[0].z)].name;
+      const pairedCity = getCityAtPoint(paired.x, paired.z);
+      destLabel = WORLD_CITIES[pairedCity].name;
+      if (pairedCity === 'harborblock') {
+        destX = 0;
+        destZ = 6.8;
+      } else {
+        destX = paired.x;
+        destZ = paired.z + 3.8;
+      }
     }
     this.underGridEntryPipeId = null;
 
     const surfaceY = groundHeightAt(destX, destZ);
     this.playerPos.set(destX, surfaceY + 0.5, destZ);
-    this.playerVel.set(0, 4.2, 0);
+    this.playerVel.set(0, 3.6, 0);
+    this.playerYaw = Math.PI;
     this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
     this.warpCooldown = 1.1;
 
-    this.camera.position.set(destX + 9.5, surfaceY + 7.2, destZ + 10.5);
-    this.camera.lookAt(destX, surfaceY + 1.5, destZ);
+    // Frame cleanly over open Harborblock plaza with zero foreground occlusion
+    this.camera.position.set(destX, surfaceY + 7.2, destZ + 10.6);
+    this.camera.lookAt(destX, surfaceY + 1.4, destZ - 2.0);
+    this.controls.target.set(destX, surfaceY + 1.4, destZ);
+    this.controls.update();
 
     this.activeChamber = 'overworld';
     this.applyAtmosphereVisuals(false);
@@ -2137,6 +2313,7 @@ export class DioramaEngine {
     );
     const transitSnap = this.transit.getSnapshot(this.world.atmosphere.weather);
     const exactMinute = Math.round(transitSnap.minuteOfDay * 100) / 100;
+    const krSnap = this.keepReceipt.getSnapshot();
     const { packet, hash } = this.duetBoardwalk.createTravelPacket({
       walletCredits: 0,
       glowingShells: 0,
@@ -2147,6 +2324,16 @@ export class DioramaEngine {
       actNumber: campSnap.act,
       skyEntropyLevel: campSnap.skyEntropyLevel,
       installedApps: this.screenwriter.getSnapshot().frayApps.map((a) => a.uri),
+      extraFields: {
+        toonReceipts: krSnap.receipts.slice(0, 8),
+        cartoonTrace: {
+          newcomerName: krSnap.newcomerName,
+          dayNumber: krSnap.dayNumber,
+          hasKey14: krSnap.hasKey14,
+          sightingsLogged: krSnap.sightingsLogged,
+          mode: krSnap.cartoonYou.mode,
+        },
+      },
     });
     if (typeof window !== 'undefined') {
       try {
@@ -2193,6 +2380,7 @@ export class DioramaEngine {
     );
     const transitSnap = this.transit.getSnapshot(this.world.atmosphere.weather);
     const exactMinute = Math.round(transitSnap.minuteOfDay * 100) / 100;
+    const krSnap = this.keepReceipt.getSnapshot();
     const res = this.duetBoardwalk.departOnCrossWorldFerry({
       destinationWorld,
       holderName,
@@ -2207,6 +2395,16 @@ export class DioramaEngine {
       actNumber: campSnap.act,
       skyEntropyLevel: campSnap.skyEntropyLevel,
       installedApps: this.screenwriter.getSnapshot().frayApps.map((a) => a.uri),
+      extraFields: {
+        toonReceipts: krSnap.receipts.slice(0, 8),
+        cartoonTrace: {
+          newcomerName: krSnap.newcomerName,
+          dayNumber: krSnap.dayNumber,
+          hasKey14: krSnap.hasKey14,
+          sightingsLogged: krSnap.sightingsLogged,
+          mode: krSnap.cartoonYou.mode,
+        },
+      },
       freeTransitActive: transitSnap.freeTransitActive,
     });
     if (!res.ok || !res.receipt || (!res.idempotentReplay && !res.packet)) {
@@ -3197,11 +3395,15 @@ export class DioramaEngine {
     tripoFix: boolean,
     expectedSha256?: string,
   ): Promise<LoadedGlbAsset> {
+    if (/\.json$/i.test(file.name)) return this.importThingText(await file.text(), file.name);
     const buffer = await file.arrayBuffer();
+    const kept = buffer.slice(0);
     const asset = await parseGlbArrayBuffer(buffer, file.name, slot, tripoFix, this.textures, {
       expectedSha256: expectedSha256?.trim() || undefined,
     });
     this.loadedGlbAssets.set(asset.id, asset);
+    this.keptAssets.set(asset.id, { id: asset.id, name: file.name, slot, tripoFix, kind: 'glb', data: kept });
+    this.keepShelf();
 
     // Record in SceneManifest catalog as `staged` (NEVER auto-approves or auto-swaps accepted scene slots!)
     this.manifestStore = {
@@ -3373,6 +3575,7 @@ export class DioramaEngine {
     const asset = this.loadedGlbAssets.get(assetId);
     if (!asset) return;
     this.loadedGlbAssets.delete(assetId);
+    this.keptAssets.delete(assetId);
 
     for (const role of ['lighthouse', 'boat', 'tree'] as const) {
       if (this.manifestStore.current.slots[role] === asset.sha256) {
@@ -3397,6 +3600,7 @@ export class DioramaEngine {
       if (this.activeTool === 'custom_glb') this.activeTool = 'shop_cafe';
     }
 
+    this.keepShelf();
     this.lastFeedback = `Removed staged 3D asset "${asset.name}" and released GPU references.`;
     this.emitHudSnapshot();
   }
@@ -3437,6 +3641,51 @@ export class DioramaEngine {
     this.applyAtmosphereVisuals(false);
     soundEngine.playPromptMagic();
     this.lastFeedback = 'Loaded saved multi-city world!';
+    this.emitHudSnapshot();
+    return true;
+  }
+
+  public exportPortableSaveFile(): boolean {
+    const envelope = buildPortableCitySaveEnvelope(
+      this.world,
+      this.sceneOpsLedger.getSnapshot().history,
+      this.keepReceipt.serialize(),
+    );
+    const filename = `harborblock-save-${new Date().toISOString().slice(0, 10)}.json`;
+    const ok = triggerUtf8JsonDownload(filename, envelope);
+    if (ok) {
+      soundEngine.playCash();
+      this.lastFeedback = `Downloaded portable UTF-8 save file (${filename}) with city, SceneOps & Keep Your Receipt ledger.`;
+      this.emitHudSnapshot();
+    }
+    return ok;
+  }
+
+  public importPortableSaveJson(raw: string): boolean {
+    const parsed = parsePortableCitySaveEnvelope(raw);
+    if (!parsed) {
+      this.lastFeedback = 'Rejected portable save JSON — expected a valid fraymus.harborblock.save.v1 or WorldSaveData file.';
+      this.emitHudSnapshot();
+      return false;
+    }
+    this.world = parsed.cityState;
+    this.cityClimates = parsed.cityState.cityClimates ?? createDefaultCityClimates();
+    this.world.cityClimates = this.cityClimates;
+    if (parsed.keepReceiptState) {
+      this.keepReceipt = new KeepYourReceiptEngine(parsed.keepReceiptState);
+      this.persistKeepReceipt();
+    }
+    try {
+      window.localStorage.setItem(SAVE_STORAGE_KEY, serializeWorld(this.world));
+    } catch {
+      // ignore storage quota
+    }
+    this.selectedRef = null;
+    this.drivingCarId = null;
+    this.rebuildAllDynamicMeshes();
+    this.applyAtmosphereVisuals(false);
+    soundEngine.playPromptMagic();
+    this.lastFeedback = `Imported portable Harborblock save ($${Math.round(this.world.cash)} CR, ${this.world.shops.length} shops, ${this.world.citizens.length} citizens)!`;
     this.emitHudSnapshot();
     return true;
   }
@@ -4159,8 +4408,19 @@ export class DioramaEngine {
     this.cityCoordinator.addMemory(
       `Exported OTIO ${otio.otioSchemaVersion} timeline (${otio.durationFrames}f, hash ${otio.sha256.slice(0, 8)}) & verified ASCII animatic chain.`,
     );
+    const downloadableOtio = buildDownloadableOtioTimeline(
+      'harborblock_first_street_reel',
+      24,
+      FIRST_STREET_REELS.map((reel) => ({
+        name: reel.title,
+        targetUrl: `fray://first-street-tv/${reel.id}`,
+        frames: reel.durationSec * 24,
+        sha256: otio.sha256,
+      })),
+    );
+    triggerUtf8JsonDownload('harborblock_first_street_reel.otio', downloadableOtio);
     soundEngine.playPromptMagic();
-    this.lastFeedback = `OTIO ${otio.otioSchemaVersion} compiled (${otio.durationFrames} frames, SHA ${otio.sha256.slice(0, 8)}) — ASCII chain verified!`;
+    this.lastFeedback = `Downloaded harborblock_first_street_reel.otio (${otio.durationFrames} frames, SHA ${otio.sha256.slice(0, 8)}) — ASCII chain verified!`;
     this.emitHudSnapshot();
   }
 
@@ -4511,6 +4771,189 @@ export class DioramaEngine {
     this.toggleRadio();
   }
 
+  // --- "Keep Your Receipt" Parallel Dusk Universe ---
+
+  private persistKeepReceipt() {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(KEEP_RECEIPT_STORAGE_KEY, this.keepReceipt.serialize());
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    const snap = this.keepReceipt.getSnapshot();
+    this.keepReceiptModels?.updateReceiptWall(snap.receipts, snap.newcomerName);
+  }
+
+  public enterKeepYourReceiptWorld() {
+    this.keepReceipt.setActive(true);
+    this.phase = 'playing';
+    this.playMode = 'roam';
+    this.world.atmosphere.timeOfDay = 'sunset';
+    this.world.atmosphere.weather = 'fog';
+    this.applyAtmosphereVisuals(true);
+
+    const spawn = DUSK_LANDMARKS.ferrySpawn;
+    this.playerPos.set(spawn.x, groundHeightAt(spawn.x, spawn.z), spawn.z);
+    this.playerYaw = Math.atan2(
+      DUSK_LANDMARKS.minaSoupShop.x - spawn.x,
+      DUSK_LANDMARKS.minaSoupShop.z - spawn.z,
+    );
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+    if (this.keepReceiptModels) {
+      this.keepReceiptModels.overworldGroup.visible = true;
+    }
+    this.persistKeepReceipt();
+    this.lastFeedback = 'Parallel Dusk: Step off the ferry toward Mina’s Dusk Soup Shop on First Street.';
+    soundEngine.playPlace();
+    this.emitHudSnapshot();
+  }
+
+  public exitKeepYourReceiptWorld() {
+    this.keepReceipt.setActive(false);
+    this.world.atmosphere.weather = 'clear';
+    this.applyAtmosphereVisuals(true);
+    this.playerPos.set(0, groundHeightAt(0, 6.2), 6.2);
+    this.playerMesh.position.copy(this.playerPos);
+    if (this.keepReceiptModels) {
+      this.keepReceiptModels.overworldGroup.visible = false;
+    }
+    this.lastFeedback = 'Returned to main Harborblock City.';
+    soundEngine.playPlace();
+    this.emitHudSnapshot();
+  }
+
+  public buySoupAtMina() {
+    const timeLabel = this.personaLife.getSnapshot().formattedTime;
+    const mx = DUSK_LANDMARKS.minaSoupShop.x;
+    const mz = DUSK_LANDMARKS.minaSoupShop.z + 2.6;
+    this.keepReceipt.exitBasement();
+    this.playerPos.set(mx, groundHeightAt(mx, mz), mz);
+    this.playerYaw = Math.PI;
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+
+    if (this.world.cash >= 6) {
+      this.world.cash -= 6;
+    }
+    const res = this.keepReceipt.buySoupAtMina(timeLabel);
+    this.spawnBurst(mx, groundHeightAt(mx, mz) + 1.5, DUSK_LANDMARKS.minaSoupShop.z + 1.4, 0xf59e0b, 16);
+    soundEngine.playCoin();
+    this.persistKeepReceipt();
+    this.lastFeedback = res.grantedKey14
+      ? 'Mina handed you clam soup—and billed you for Brass Key #14 (14 First Street) you never ordered!'
+      : 'Mina remembered your order and pinned another thermal receipt in your name.';
+    this.emitHudSnapshot();
+  }
+
+  public triggerTwoPisEncounter() {
+    const cx = DUSK_LANDMARKS.cartoonPiSpot.x;
+    const cz = DUSK_LANDMARKS.cartoonPiSpot.z + 2.4;
+    this.keepReceipt.exitBasement();
+    this.playerPos.set(cx, groundHeightAt(cx, cz), cz);
+    this.playerYaw = Math.PI;
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+
+    this.keepReceipt.triggerTwoPisEncounter();
+    this.spawnBurst(cx, groundHeightAt(cx, cz) + 1.6, DUSK_LANDMARKS.cartoonPiSpot.z, 0x22d3ee, 16);
+    soundEngine.playPlace();
+    this.persistKeepReceipt();
+    this.lastFeedback = 'Cartoon Pi asked about the holes in everyone’s skin—and the REAL Pi just walked up behind him.';
+    this.emitHudSnapshot();
+  }
+
+  public unlock14FirstStreet() {
+    const res = this.keepReceipt.unlockAndEnter14FirstStreet();
+    if (res.ok) {
+      this.playerPos.set(
+        FOURTEEN_FIRST_BASEMENT_COORDS.spawnX,
+        FOURTEEN_FIRST_BASEMENT_COORDS.floorY,
+        FOURTEEN_FIRST_BASEMENT_COORDS.spawnZ,
+      );
+      this.playerMesh.position.copy(this.playerPos);
+      this.camera.position.set(
+        FOURTEEN_FIRST_BASEMENT_COORDS.centerX,
+        FOURTEEN_FIRST_BASEMENT_COORDS.floorY + 2.45,
+        FOURTEEN_FIRST_BASEMENT_COORDS.centerZ + 3.45,
+      );
+      this.camera.lookAt(
+        FOURTEEN_FIRST_BASEMENT_COORDS.centerX,
+        FOURTEEN_FIRST_BASEMENT_COORDS.floorY + 2.2,
+        FOURTEEN_FIRST_BASEMENT_COORDS.centerZ - 4.95,
+      );
+      this.persistKeepReceipt();
+      soundEngine.playCoin();
+      this.lastFeedback = 'Unlocked 14 First Street. Downstairs: a wall of receipts in your name and your face drawn as a cartoon.';
+    } else {
+      const s14 = DUSK_LANDMARKS.shop14FirstStreet;
+      this.playerPos.set(s14.x, groundHeightAt(s14.x, s14.z + 2.8), s14.z + 2.8);
+      this.playerMesh.position.copy(this.playerPos);
+      soundEngine.playPlace();
+      this.lastFeedback = res.error ?? '14 First Street is locked.';
+    }
+    this.emitHudSnapshot();
+    return res;
+  }
+
+  public inspectReceiptWall() {
+    this.keepReceipt.inspectReceiptWall();
+    this.persistKeepReceipt();
+    soundEngine.playPlace();
+    this.lastFeedback = 'Inspected the Wall of Receipts below 14 First Street. The cat-and-mouse hunt with Cartoon You is live.';
+    this.emitHudSnapshot();
+  }
+
+  public exit14FirstStreetBasement() {
+    this.keepReceipt.exitBasement();
+    const s14 = DUSK_LANDMARKS.shop14FirstStreet;
+    this.playerPos.set(s14.x, groundHeightAt(s14.x, s14.z + 3.0), s14.z + 3.0);
+    this.playerYaw = 0;
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+    soundEngine.playPlace();
+    this.lastFeedback = 'Stepped back onto First Street outside 14 First Street.';
+    this.emitHudSnapshot();
+  }
+
+  public confrontCartoonYou() {
+    this.keepReceipt.exitBasement();
+    const snap = this.keepReceipt.getSnapshot();
+    const cx = snap.cartoonYou.x;
+    const cz = snap.cartoonYou.z;
+    this.playerPos.set(cx, groundHeightAt(cx, cz + 2.4), cz + 2.4);
+    this.playerYaw = Math.PI;
+    this.playerMesh.position.copy(this.playerPos);
+    this.playerMesh.rotation.y = this.playerYaw;
+
+    this.spawnBurst(cx, groundHeightAt(cx, cz) + 1.5, cz, 0xf43f5e, 20);
+    this.keepReceipt.confrontCartoonYou();
+    soundEngine.playCoin();
+    this.persistKeepReceipt();
+    this.lastFeedback = 'You cornered Cartoon You under a streetlight—they slipped a warm receipt into your palm and bolted!';
+    this.emitHudSnapshot();
+  }
+
+  public simulateKeepReceiptAway() {
+    const res = this.keepReceipt.simulateWhileAway(1);
+    this.persistKeepReceipt();
+    soundEngine.playCoin();
+    this.lastFeedback = `Day ${res.newDay}: While you were away, Cartoon You forged "${res.newReceipt.item}" at ${res.newReceipt.shopName}.`;
+    this.emitHudSnapshot();
+  }
+
+  public dismissKeepReceiptDialogue() {
+    this.keepReceipt.dismissDialogue();
+    this.emitHudSnapshot();
+  }
+
+  public setKeepReceiptNewcomerName(name: string) {
+    this.keepReceipt.setNewcomerName(name);
+    this.persistKeepReceipt();
+    this.emitHudSnapshot();
+  }
+
   // --- Event Listeners & Interactions ---
 
   private bindEvents() {
@@ -4784,6 +5227,7 @@ export class DioramaEngine {
     } else if (entityType === 'custom_glb') {
       this.customPropsGroup.remove(cur);
       this.customPropMeshes.delete(entityId);
+      this.keepShelf();
     } else {
       return;
     }
@@ -6573,6 +7017,82 @@ export class DioramaEngine {
       av.prevZ = p.worldZ;
     }
 
+    // Parallel Dusk ("Keep Your Receipt") live 3D simulation & AI Cartoon You loop
+    if (this.keepReceiptModels) {
+      const krVisible =
+        this.keepReceipt.isActive() || (this.phase === 'title' && this.homeTvChannel === 7);
+      this.keepReceiptModels.overworldGroup.visible = krVisible;
+
+      if (this.keepReceipt.isActive()) {
+        const aiRes = this.keepReceipt.stepCartoonAi(
+          dt,
+          this.playerPos.x,
+          this.playerPos.z,
+          livingSnap.formattedTime,
+        );
+        const krSnap = this.keepReceipt.getSnapshot();
+        const cy = groundHeightAt(krSnap.cartoonYou.x, krSnap.cartoonYou.z);
+        // 12-FPS stepped rubber-hose squash-and-stretch timing (intentional contrast against grounded PBR citizens)
+        const step12 = Math.floor(this.elapsed * 12) / 12;
+        const youPulse = Math.sin(step12 * 8.4);
+        this.keepReceiptModels.cartoonYouGroup.position.set(
+          krSnap.cartoonYou.x,
+          cy + Math.abs(youPulse) * 0.12,
+          krSnap.cartoonYou.z,
+        );
+        this.keepReceiptModels.cartoonYouGroup.scale.set(
+          1 - youPulse * 0.06,
+          1 + youPulse * 0.09,
+          1 - youPulse * 0.06,
+        );
+        this.keepReceiptModels.cartoonYouGroup.rotation.y = krSnap.cartoonYou.yaw;
+
+        // Cartoon Pi 12-FPS stepped jingle bounce on First Street sidewalk
+        const cpiY = groundHeightAt(krSnap.cartoonPiPos.x, krSnap.cartoonPiPos.z);
+        const piPulse = Math.sin(step12 * 6.0);
+        this.keepReceiptModels.cartoonPiGroup.position.y =
+          cpiY + Math.abs(piPulse) * 0.1;
+        this.keepReceiptModels.cartoonPiGroup.scale.set(
+          1 - piPulse * 0.05,
+          1 + piPulse * 0.08,
+          1 - piPulse * 0.05,
+        );
+        this.keepReceiptModels.cartoonPiGroup.rotation.y =
+          Math.sin(step12 * 1.8) * 0.38;
+
+        // Real Pi arrives & confronts Cartoon Pi
+        this.keepReceiptModels.realPiGroup.visible = krSnap.realPiPos.visible;
+        if (krSnap.realPiPos.visible) {
+          this.keepReceiptModels.realPiGroup.position.set(
+            krSnap.realPiPos.x,
+            groundHeightAt(krSnap.realPiPos.x, krSnap.realPiPos.z),
+            krSnap.realPiPos.z,
+          );
+          this.keepReceiptModels.realPiGroup.rotation.y = Math.atan2(
+            krSnap.cartoonPiPos.x - krSnap.realPiPos.x,
+            krSnap.cartoonPiPos.z - krSnap.realPiPos.z,
+          );
+        }
+
+        // Keyhole ring pulses once Key #14 is in your pocket
+        const ringScale = krSnap.hasKey14 ? 1 + Math.sin(this.elapsed * 4.2) * 0.15 : 0.78;
+        this.keepReceiptModels.keyholeRingMesh.scale.setScalar(ringScale);
+
+        // Swaying basement tungsten bulb over the Wall of Receipts
+        this.keepReceiptModels.basementBulbGroup.rotation.z = Math.sin(this.elapsed * 1.55) * 0.08;
+
+        if (aiRes.forgedReceipt) {
+          this.persistKeepReceipt();
+          this.lastFeedback = `Cartoon You just printed a receipt in your name at ${aiRes.forgedReceipt.shopName}!`;
+          this.emitHudSnapshot();
+        } else if (aiRes.spottedNow) {
+          this.spawnBurst(krSnap.cartoonYou.x, cy + 1.5, krSnap.cartoonYou.z, 0xf43f5e, 12);
+          this.lastFeedback = 'You spotted Cartoon You! They grinned and bolted down First Street.';
+          this.emitHudSnapshot();
+        }
+      }
+    }
+
     // Track cinema sound share & ahead landmark for Roam context action
     const listenerX = this.playMode === 'roam' ? this.playerPos.x : this.controls.target.x;
     const listenerZ = this.playMode === 'roam' ? this.playerPos.z : this.controls.target.z;
@@ -6850,49 +7370,9 @@ export class DioramaEngine {
           districtLabel: pose.districtLabel,
         };
       })(),
-      keepReceipt: {
-        active: false,
-        newcomerName: 'Newcomer',
-        dayNumber: 1,
-        beat: 'ferry_dusk_arrival',
-        objectiveTitle: 'Step off the ferry',
-        objectiveDetail: 'Visit Mina’s Dusk Soup Shop on First Street.',
-        hasKey14: false,
-        unlocked14FirstStreet: false,
-        visitedBasement: false,
-        inBasement: false,
-        metMina: false,
-        boughtSoupCount: 0,
-        metCartoonPi: false,
-        realPiArrived: false,
-        sightingsLogged: 0,
-        confrontations: 0,
-        receipts: [],
-        awayDiscoveries: [],
-        cartoonYou: { x: 0, z: 0, yaw: 0, mode: 'stalking_player', lastSpottedDist: 0, tauntLine: '' },
-        cartoonPiPos: { x: 0, z: 0 },
-        realPiPos: { x: 0, z: 0, visible: false },
-        minaShopPos: { x: 0, z: 0 },
-        shop14Pos: { x: 0, z: 0 },
-        activeDialogue: null,
-      },
+      keepReceipt: this.keepReceipt.getSnapshot(),
     });
   }
-
-  public shopsAsThings(): string { return '[]'; }
-  public exportPortableSaveFile(): boolean { return false; }
-  public importPortableSaveJson(_raw: string): boolean { return false; }
-  public enterKeepYourReceiptWorld() {}
-  public exitKeepYourReceiptWorld() {}
-  public buySoupAtMina() {}
-  public triggerTwoPisEncounter() {}
-  public unlock14FirstStreet() { return { ok: false, error: 'Disabled' }; }
-  public inspectReceiptWall() {}
-  public exit14FirstStreetBasement() {}
-  public confrontCartoonYou() {}
-  public simulateKeepReceiptAway() {}
-  public dismissKeepReceiptDialogue() {}
-  public setKeepReceiptNewcomerName(_name: string) {}
 
   private afterDraw(cb: () => void) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -6939,6 +7419,7 @@ export class DioramaEngine {
       const simDt = this.adrenalineTimer > 0 ? dt * 0.3 : dt;
       this.elapsed += simDt;
       this.updateAmbientWorld(simDt);
+      if (this.phase === 'playing') this.updateThings(simDt);
 
       if (this.phase === 'title') {
         // Harborblock Live TV Broadcast Console: smoothly glides between channels & tracked personas
@@ -6974,6 +7455,17 @@ export class DioramaEngine {
           this.camera.updateProjectionMatrix();
         }
         this.cutsceneCaption = getActiveCutsceneCaption(this.cutsceneTrack, this.cutsceneTime);
+      } else if (this.keepReceipt.isActive() && this.keepReceipt.isInBasement()) {
+        // Dedicated atmospheric basement framing facing the illuminated Wall of Receipts & Drawn Cartoon Portrait
+        const bx = FOURTEEN_FIRST_BASEMENT_COORDS.centerX + Math.sin(this.elapsed * 0.45) * 0.35;
+        const by = FOURTEEN_FIRST_BASEMENT_COORDS.floorY + 2.45;
+        const bz = FOURTEEN_FIRST_BASEMENT_COORDS.centerZ + 3.45;
+        this.camera.position.set(bx, by, bz);
+        this.camera.lookAt(
+          FOURTEEN_FIRST_BASEMENT_COORDS.centerX,
+          FOURTEEN_FIRST_BASEMENT_COORDS.floorY + 2.2,
+          FOURTEEN_FIRST_BASEMENT_COORDS.centerZ - 4.95,
+        );
       } else if (this.playMode === 'roam') {
         this.updateRoamPlayer(simDt);
       } else {
@@ -7031,6 +7523,7 @@ export class DioramaEngine {
     dom.removeEventListener('pointerdown', this.boundPointerDown);
     dom.removeEventListener('pointerup', this.boundPointerUp);
     this.cinemaScreen?.dispose();
+    this.keepReceiptModels?.dispose();
     this.controls.dispose();
     this.textures.dispose();
     this.renderer.dispose();

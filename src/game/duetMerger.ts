@@ -11,6 +11,7 @@
 // Pure deterministic TypeScript (zero DOM/Three.js deps) for native Node 22 `node --test`.
 
 import type { TimeOfDay, WeatherType } from './types.ts';
+import { timeOfDayAt } from '../shared/passport.ts';
 
 export type InteriorChamberId =
   | 'overworld'
@@ -752,7 +753,7 @@ export function decodeTravelPacketHash(
       0,
       Math.round(typeof body.glowingShells === 'number' && Number.isFinite(body.glowingShells) ? body.glowingShells : 0),
     ),
-    timeOfDay: normalizeTimeOfDay(body.timeOfDay),
+    timeOfDay: normalizeTimeOfDay(body.timeOfDay ?? (hourVal === undefined ? undefined : timeOfDayAt(hourVal))),
     weather: normalizeWeather(body.weather),
     clockMinute: normalizedClock,
     minuteOfDay: normalizedClock,

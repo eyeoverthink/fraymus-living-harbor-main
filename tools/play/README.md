@@ -42,5 +42,6 @@ Without it signs are blank in the pictures and every check still runs.
 | `game.mjs` | opens the game, moves time, takes pictures |
 | `virtual.mjs` | a page without a browser: window, document, clock, saved storage |
 | `build.mjs` | bundles the game, with three's renderer and React swapped for small stand-ins |
+| `page.mjs` | builds the game so it runs from any folder, to try a version on a private page |
 | `hooks.mjs` | runs a React hook with no page |
 | `eye.mjs` | draws the scene in software and says what is in view |

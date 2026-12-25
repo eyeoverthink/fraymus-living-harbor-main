@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { bundleGame } from './build.mjs';
+import { bundleGame, bundleScreens } from './build.mjs';
 import { virtualPage } from './virtual.mjs';
 import { takePicture } from './eye.mjs';
 
@@ -16,6 +16,15 @@ function realCanvas() {
     try { return createRequire(from)('@napi-rs/canvas').createCanvas; } catch { /* not here */ }
   }
   return null;
+}
+
+/** Draws a panel to HTML: (await screens()).draw(panel, props). Say what a panel shows, not where it sits. */
+export async function screens() {
+  const file = path.join(os.tmpdir(), `harbor-screens-${process.pid}.mjs`);
+  await bundleScreens(file);
+  const s = await import(file);
+  fs.unlinkSync(file);
+  return s;
 }
 
 /** beforeStart(page) may fill localStorage or the address first. */

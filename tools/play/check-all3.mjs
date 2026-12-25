@@ -7,7 +7,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { root } from './build.mjs';
-import { openGame } from './game.mjs';
+import { openGame, screens } from './game.mjs';
 
 const args = new Set(process.argv.slice(2));
 const pictures = args.has('--pictures') ? path.join(root, 'tools/play/pictures') : null;
@@ -45,6 +45,8 @@ if (!args.has('--play')) {
 
 const game = await openGame({ pictures });
 const { engine, page, g } = game;
+const ui = await screens();
+const title = (extra = {}) => ui.draw(ui.TitleOverlay, { hud: game.hud, hasSavedCity: false, ch00: game.spine.ch00, onOpenFerryDesk() {}, ...extra });
 
 await check(5, 'CH 00 lands first, caption after 15 s, Step off faces the actor or the sign', async (must) => {
   must(game.hud.homeTv.channel === 0, 'boots on CH 00');
@@ -54,6 +56,9 @@ await check(5, 'CH 00 lands first, caption after 15 s, Step off faces the actor 
   must(game.looks - looks >= 9, 'the director looks every 500 ms');
   await game.advance(11000);
   must(game.spine.ch00.hudAlpha === 0, 'after 15 s idle the panels are gone');
+  const quiet = title();
+  const after = quiet.slice(quiet.indexOf('ch00-lower-third'));
+  must((quiet.match(/visibility:hidden/g) ?? []).length === 3 && after.includes('ch00-caption') && after.includes('Step off the ferry') && (quiet.match(/Step off the ferry/g) ?? []).length === 1, 'only the caption and Step off the ferry stay');
   const lines = new Set();
   for (let i = 0; i < 40; i++) { await game.advance(2000); lines.add(game.spine.ch00.caption); }
   for (const l of lines) if (l.length > 72 || /\n/.test(l) || !/[.!?…"]$/.test(l)) throw new Error(`caption is not one whole line: ${l}`);
@@ -117,6 +122,7 @@ await check(7, 'Sleep to Tomorrow: receipt and counter object', async (must) => 
   await game.advance(600);
   const r = game.spine.receipt;
   must(!!r && r.receiptLines[1] === 'WHILE YOU WERE GONE', 'the receipt says WHILE YOU WERE GONE');
+  must(ui.draw(ui.ReturnReceiptCard, { receipt: r }).includes('WHILE YOU WERE GONE'), 'and it is on the card');
   must(new Set(r.receiptLines).size === r.receiptLines.length, `${r.receiptLines.length} lines, none twice`);
   must(game.stage.counterObject === r.counterObject, `on the counter: ${r.counterObject}`);
   must(page.kept.get('harborblock_first_street_v1').includes('"stage"'), 'the harbor is saved');
@@ -154,6 +160,7 @@ await check(8, 'A dropped wallpaper stamps an outpost on CH 08; the photo stays 
   game.setPhase('title');
   engine.setHomeTvChannel(8);
   await game.advance(9000);
+  must(title().includes('Stamp a photo here'), 'CH 08 offers the Ferry Desk');
   for (const [name, w, h] of [['8-ch08', 640, 360], ['8-ch08-phone', 270, 480]]) {
     const s = game.look(name, w, h);
     must(s.share(post) > 0.01, `CH 08 shows it (${pct(s.share(post))} of the ${w > h ? 'wide' : 'phone'} picture)`);

@@ -31,6 +31,30 @@ const swap = {
   },
 };
 
+/** The panels around the game, with the real React: drawn to HTML, so a check can read what they say. */
+export async function bundleScreens(outfile) {
+  await build({
+    stdin: {
+      contents: `
+        import { createElement } from 'react';
+        import { renderToStaticMarkup } from 'react-dom/server';
+        export { TitleOverlay } from './src/components/TitleOverlay.tsx';
+        export { GameHud } from './src/components/GameHud.tsx';
+        export { KeepYourReceiptPanel } from './src/components/KeepYourReceiptPanel.tsx';
+        export { BasementScene } from './src/components/BasementScene.tsx';
+        export { ReturnReceiptCard } from './src/components/ReturnReceiptCard.tsx';
+        export { FerryDeskDrop } from './src/components/FerryDeskDrop.tsx';
+        const nothing = () => undefined;
+        // Any on...() a panel asks for and the caller did not give does nothing.
+        export const draw = (panel, props) => renderToStaticMarkup(createElement((p) => panel(new Proxy(p, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^on[A-Z]/.test(k) ? nothing : undefined) })), props));`,
+      resolveDir: root, loader: 'ts',
+    },
+    bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error', jsx: 'automatic',
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  });
+  return outfile;
+}
+
 export async function bundleGame(outfile) {
   await build({
     stdin: {

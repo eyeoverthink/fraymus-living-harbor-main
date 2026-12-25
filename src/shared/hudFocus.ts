@@ -15,6 +15,7 @@ export interface HudFocus {
   prompts: boolean; // small "press E" hints
   dock: boolean;
   tools: boolean; // the long row of buttons at the top
+  radar: boolean; // the round map; it shares the left edge with the departures board, so never both
 }
 
 export function hudFocus(i: HudFocusInput): HudFocus {
@@ -30,5 +31,6 @@ export function hudFocus(i: HudFocusInput): HudFocus {
     prompts: !call && !board && !i.phoneOpen,
     dock: building || i.dockOpen,
     tools: building || i.dockOpen,
+    radar: !board,
   };
 }

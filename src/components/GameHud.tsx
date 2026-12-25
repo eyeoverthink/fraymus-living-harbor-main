@@ -115,7 +115,7 @@ const CATEGORIES: Array<{ id: BuildToolSpec['category']; label: string }> = [
   { id: 'nature', label: 'Nature & Sea' },
   { id: 'shops', label: 'Shops' },
   { id: 'life', label: 'People & Cars' },
-  { id: 'arcade', label: 'Harbor & Crates' },
+  { id: 'arcade', label: 'Harbor Gear' },
 ];
 
 const QUICK_IDEAS = [
@@ -971,7 +971,7 @@ export function GameHud({
       )}
 
       {/* Circular GTA-Style Radar Minimap (hidden underground inside The Under-Grid) */}
-      {!hud.cinematicMode && !hud.campaign.inUnderGrid && !(focus.board && hud.nearFerryPier) && (
+      {!hud.cinematicMode && !hud.campaign.inUnderGrid && focus.radar && (
         <RadarMinimap
           playerX={hud.radarPlayerX}
           playerZ={hud.radarPlayerZ}

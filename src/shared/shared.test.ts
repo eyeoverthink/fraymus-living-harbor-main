@@ -31,7 +31,9 @@ test('walking shows one card at a time', () => {
   for (const phoneOpen of [false, true]) for (const callWaiting of [false, true]) for (const job of [false, true]) for (const boardOpen of [false, true]) {
     const f = hudFocus({ ...roam, phoneOpen, callWaiting, job, boardOpen });
     assert.ok([f.call, f.board, f.job, f.mission].filter(Boolean).length <= 1); assert.equal(f.dock, false);
+    assert.ok(!(f.board && f.radar), 'the departures board and the radar never share the corner');
   }
+  assert.equal(hudFocus(roam).radar, true); assert.equal(hudFocus({ ...roam, boardOpen: true }).radar, false);
   assert.equal(hudFocus(roam).mission, true); assert.equal(hudFocus({ ...roam, mode: 'build' }).dock, true);
 });
 

@@ -193,6 +193,9 @@ import {
   type CityId,
 } from './multiCityWorld';
 import { runChronosSelfTest } from './chronosFerry';
+import { LIVING_CITY_STORAGE_KEY, LivingCityDriver, floorsOf } from './livingCity/for-harborblock/driver.ts';
+import { findOpenLand } from './livingCity/for-harborblock/lots.ts';
+import { buildTownHome } from './livingCity/for-harborblock/homeModel.ts';
 import {
   buildCommuterFerryModel,
   buildFrostspireCityTerrain,
@@ -418,6 +421,8 @@ export class DioramaEngine {
   // OpenRW AI Graph, TrafficDirector, Pickups, Projectiles, VisualFX & DebugDraw state
   private aiGraph: AIGraph = buildHarborblockAIGraph(ROAD_LOOP_RADIUS);
   private trafficDirector = new TrafficDirector(this.aiGraph);
+  private livingCity = new LivingCityDriver();
+  private townHomes = new Map<string, THREE.Group>();
   private aiDrivers = new Map<string, AIDriverState>();
   private brakingCarsCount = 0;
   private adrenalineTimer = 0;
@@ -1771,6 +1776,113 @@ export class DioramaEngine {
     if (animate) {
       this.queuePopAnim(mesh, 1);
       this.spawnBurst(citizen.x, 1.2, citizen.z, 0x22c55e, 8);
+    }
+  }
+
+  /** Living City: residents with wallets, jobs and needs, and a town that builds itself. */
+  private stepLivingCity() {
+    let openLand: ((x: number, z: number, radius: number) => boolean) | null = null;
+    const news = this.livingCity.step(
+      this.world,
+      {
+        nodes: this.aiGraph.nodes,
+        weather: this.world.atmosphere.weather,
+        minuteOfDay: this.transit.clock.minuteOfDay,
+        minutesPerSecond: this.transit.clock.syncMode === 'live_wall_mirror' ? 1 / 60 : 0.4,
+        lotIsFree: (x, z, radius) => {
+          openLand ??= findOpenLand(
+            this.scene,
+            [this.citizensGroup, this.carsGroup, this.boatsGroup, this.coinsGroup, this.pickupsGroup, this.burstMesh],
+            // Off the roads and squares, and no lower than the top of the beach.
+            (px, pz) => ['city_lot', 'coast'].includes(getTerrainZone(px, pz)) && groundHeightAt(px, pz) > 0.1,
+            groundHeightAt,
+          );
+          return openLand(x, z, radius);
+        },
+        newCitizen: (x, z) => createCitizen(this.nextId('cit'), x, z, this.world.citizens.length),
+        pace: (id) => {
+          const cycle = this.citizenReactions.get(id)?.cycle;
+          return cycle === 'SprintPanic' ? 2.15 : cycle === 'CheerWave' ? 0 : 1;
+        },
+        isWithPlayer: (id) => this.world.citizens.find((c) => c.id === id)?.aiGoal === 'FollowLeader',
+      },
+      () => (typeof window === 'undefined' ? null : window.localStorage.getItem(LIVING_CITY_STORAGE_KEY)),
+    );
+    for (const shop of news.shops) this.mountShop(shop, true);
+    for (const cit of news.citizens) this.mountCitizen(cit, true);
+    if (news.message) this.lastFeedback = news.message;
+    for (const cit of this.world.citizens) {
+      if (cit.aiGoal !== 'FollowLeader') continue;
+      const mesh = this.citizenMeshes.get(cit.id);
+      if (mesh) mesh.visible = true;
+    }
+
+    const homes = this.livingCity.homes;
+    const removeHome = (id: string) => {
+      const house = this.townHomes.get(id);
+      if (!house) return;
+      this.scene.remove(house);
+      house.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      });
+      this.townHomes.delete(id);
+    };
+    for (const home of homes) {
+      const floors = floorsOf(home);
+      const old = this.townHomes.get(home.id);
+      if (old && old.userData.floors === floors && old.position.x === home.x && old.position.z === home.z) continue;
+      removeHome(home.id);
+      const house = buildTownHome(home.id, floors);
+      const door = this.livingCity.city?.nodes[home.nodeId];
+      house.position.set(home.x, groundHeightAt(home.x, home.z), home.z);
+      if (door) house.rotation.y = Math.atan2(door.x - home.x, door.z - home.z);
+      house.userData = { floors };
+      this.scene.add(house);
+      this.townHomes.set(home.id, house);
+      this.queuePopAnim(house, 1);
+    }
+    if (this.townHomes.size > homes.length) {
+      const standing = new Set(homes.map((h) => h.id));
+      for (const id of [...this.townHomes.keys()]) if (!standing.has(id)) removeHome(id);
+    }
+  }
+
+  /** Draw a resident where the Living City says they are. Inside a building they are out of sight. */
+  private drawResident(cit: CitizenEntity, i: number, dt: number, indoors: boolean) {
+    const reaction = this.citizenReactions.get(cit.id);
+    if (reaction) {
+      reaction.timer -= dt;
+      if (reaction.timer <= 0) this.citizenReactions.delete(cit.id);
+    }
+    const mesh = this.citizenMeshes.get(cit.id);
+    if (!mesh) return;
+    mesh.visible = !indoors;
+    if (indoors) return;
+    const cheer = reaction?.cycle === 'CheerWave';
+    const panic = reaction?.cycle === 'SprintPanic';
+    const moved = Math.hypot(cit.x - mesh.position.x, cit.z - mesh.position.z) > 0.0005;
+    const hop = cheer ? Math.abs(Math.sin(this.elapsed * 9.5 + i)) * 0.45 : 0;
+    if (moved) mesh.rotation.y = Math.atan2(cit.x - mesh.position.x, cit.z - mesh.position.z);
+    mesh.position.set(cit.x, groundHeightAt(cit.x, cit.z) + hop, cit.z);
+    const swing = moved && !cheer ? Math.sin(this.elapsed * (panic ? 13.5 : 6.5) + i * 1.7) * (panic ? 0.9 : 0.55) : 0;
+    (mesh.userData.legL as THREE.Mesh).rotation.x = swing;
+    (mesh.userData.legR as THREE.Mesh).rotation.x = -swing;
+    const lift = cheer ? -2.6 + Math.sin(this.elapsed * 12 + i) * 0.35 : panic ? -1.9 : 0;
+    (mesh.userData.armL as THREE.Mesh).rotation.x = lift - swing * 0.7;
+    (mesh.userData.armR as THREE.Mesh).rotation.x = lift + swing * 0.7;
+
+    const gem = mesh.userData.plumbob as THREE.Mesh;
+    gem.visible = panic || i < 2 || (this.selectedRef?.type === 'citizen' && this.selectedRef.id === cit.id);
+    if (gem.visible) {
+      gem.rotation.y += dt * 2.2;
+      gem.position.y = 2.15 + Math.sin(this.elapsed * 3 + i) * 0.07;
+      const color = panic ? 0xf97316 : cit.needs.mood >= 65 ? 0x22c55e : cit.needs.mood >= 38 ? 0xf59e0b : 0xef4444;
+      const mat = mesh.userData.plumbobMat as THREE.MeshStandardMaterial;
+      mat.color.setHex(color);
+      mat.emissive.setHex(color);
     }
   }
 
@@ -3794,6 +3906,8 @@ export class DioramaEngine {
     try {
       const payload = serializeWorld(this.world);
       window.localStorage.setItem(SAVE_STORAGE_KEY, payload);
+      const living = this.livingCity.save(this.world, JSON.parse(payload).savedAt);
+      if (living) window.localStorage.setItem(LIVING_CITY_STORAGE_KEY, living);
       soundEngine.playCash();
       this.lastFeedback = `City saved (${this.world.shops.length} shops, ${this.world.citizens.length} citizens, ${this.world.trees.length} trees).`;
       this.emitHudSnapshot();
@@ -6540,7 +6654,8 @@ export class DioramaEngine {
     }
     this.brakingCarsCount = brakingCount;
 
-    // 6. Autonomous Sims Citizens (OpenRW FollowLeader + AIGraph Pedestrian Wander + Shop Visits)
+    // 6. Living City: everyone it knows is moved by it. The old wander below stays for anyone it does not.
+    this.stepLivingCity();
     for (let i = 0; i < this.world.citizens.length; i++) {
       let cit = this.world.citizens[i];
 
@@ -6574,6 +6689,12 @@ export class DioramaEngine {
           pbMat.color.setHex(0x38bdf8);
           pbMat.emissive.setHex(0x38bdf8);
         }
+        continue;
+      }
+
+      const living = this.livingCity.view(cit.id);
+      if (living) {
+        this.drawResident(cit, i, dt, living.indoors);
         continue;
       }
 
@@ -6697,7 +6818,7 @@ export class DioramaEngine {
     if (this.economyAcc >= 6.5) {
       this.economyAcc = 0;
       for (const s of this.world.shops) {
-        s.storedCash += Math.round(getShopIncomePerTick(s) * 0.5);
+        if (!this.livingCity.isTownShop(s.id)) s.storedCash += Math.round(getShopIncomePerTick(s) * 0.5);
         const sMesh = this.shopMeshes.get(s.id);
         if (sMesh?.userData.cashOrb) (sMesh.userData.cashOrb as THREE.Object3D).visible = s.storedCash > 0;
       }

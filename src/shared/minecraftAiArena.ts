@@ -38,6 +38,33 @@ export interface MinecraftArenaState {
   consoleLogs: string[];
 }
 
+// --- Live bridge types: the real world, when the pipe is up. ---
+// The scripted settlers above are a recorded reenactment of the original
+// arena experiment narrative. They are not and were never live. When the
+// arena bridge (tools/arena-bridge.mjs) answers, the modal renders the real
+// world instead and labels the scripted content as replay.
+export interface LivePlayer {
+  name: string;
+  x?: number;
+  y?: number;
+  z?: number;
+  dimension?: string;
+}
+
+export interface BridgeLiveState {
+  live: boolean;
+  players: LivePlayer[];
+  playerCount: number;
+  maxPlayers?: number;
+  time?: number;
+  error?: string;
+  fetchedAt?: string;
+}
+
+export type ArenaPresentationMode = 'live' | 'replay' | 'offline';
+
+export const ARENA_BRIDGE_URL = 'http://127.0.0.1:25580';
+
 export const INITIAL_SETTLERS: SettlerAgent[] = [
   {
     id: 'red_dawn',
@@ -240,10 +267,10 @@ export class MinecraftAiArenaEngine {
 
   constructor() {
     this.state = {
-      running: true,
+      running: false,
       tickCount: 1420,
       serverVersion: 'Paper 1.21.6-48 (Offline Mode + RCON 25575)',
-      rconConnected: true,
+      rconConnected: false,
       activeBrief: 'OpenAI and Anthropic sent their AIs to war: 12 settler models build civilizations and fight Bed Wars. No coaching. Pure emergence.',
       settlers: [...INITIAL_SETTLERS],
       receipts: [
@@ -300,6 +327,71 @@ export class MinecraftAiArenaEngine {
     }
     this.state.consoleLogs.unshift(`[RCON] < ${response}`);
     return response;
+  }
+  // --- Live bridge plumbing ---
+  private bridgeLive: BridgeLiveState | null = null;
+
+  /** What the modal is honestly showing right now. */
+  public presentationMode(): ArenaPresentationMode {
+    if (this.bridgeLive?.live) return 'live';
+    if (this.bridgeLive && !this.bridgeLive.live) return 'offline';
+    return 'replay';
+  }
+
+  public getLiveState(): BridgeLiveState | null {
+    return this.bridgeLive ? { ...this.bridgeLive } : null;
+  }
+
+  /** Merge one bridge payload. Exposed for tests; the poller calls this. */
+  public applyBridgePayload(payload: BridgeLiveState): void {
+    this.bridgeLive = { ...payload };
+    this.state.rconConnected = !!payload.live;
+    if (payload.live && typeof payload.time === 'number') {
+      this.state.tickCount = payload.time;
+    }
+  }
+
+  /**
+   * One poll against the bridge. Injected fetch keeps the engine testable and
+   * dependency-free; the browser passes window.fetch bound, tests pass a stub.
+   * Never throws — a dead bridge is a state, not an exception.
+   */
+  public async pollBridgeOnce(fetcher: typeof fetch, bridgeUrl: string = ARENA_BRIDGE_URL): Promise<BridgeLiveState> {
+    try {
+      const res = await fetcher(`${bridgeUrl}/arena/state`);
+      const body = (await res.json()) as BridgeLiveState & { live?: boolean };
+      this.applyBridgePayload({
+        live: !!body.live,
+        players: Array.isArray(body.players) ? body.players : [],
+        playerCount: typeof body.playerCount === 'number' ? body.playerCount : 0,
+        maxPlayers: body.maxPlayers,
+        time: body.time,
+        error: body.error,
+        fetchedAt: body.fetchedAt,
+      });
+    } catch (e) {
+      this.applyBridgePayload({ live: false, players: [], playerCount: 0, error: e instanceof Error ? e.message : String(e) });
+    }
+    return this.bridgeLive as BridgeLiveState;
+  }
+
+  /**
+   * Send a command to the real server through the bridge. Returns the real
+   * response text. Throws when the bridge refuses — the caller must show the
+   * refusal, never invent success.
+   */
+  public async sendLiveCommand(fetcher: typeof fetch, cmd: string, bridgeUrl: string = ARENA_BRIDGE_URL): Promise<string> {
+    const trimmed = cmd.trim();
+    const res = await fetcher(`${bridgeUrl}/arena/command`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ command: trimmed }),
+    });
+    const body = (await res.json()) as { ok?: boolean; response?: string; error?: string };
+    if (!body.ok) throw new Error(body.error || 'bridge refused command');
+    this.state.consoleLogs.unshift(`[RCON-live] > ${trimmed}`);
+    this.state.consoleLogs.unshift(`[RCON-live] < ${body.response || '(empty response — normal for say/tellraw)'}`);
+    return body.response || '';
   }
 }
 

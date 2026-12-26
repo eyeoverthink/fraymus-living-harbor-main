@@ -32,7 +32,7 @@ const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
 if (!args.has('--play')) {
   const [test, types, lint, build] = await Promise.all([
-    run('npm', ['test']), run('npx', ['tsc', '--noEmit']), run('npm', ['run', 'lint']), run('npm', ['run', 'build']),
+    run('npm', ['test']), run('node', ['node_modules/typescript/bin/tsc', '--noEmit']), run('npm', ['run', 'lint']), run('npm', ['run', 'build']),
   ]);
   await check(1, 'npm test', (must) => {
     const [, pass] = /^# pass (\d+)/m.exec(test.out) ?? /ℹ pass (\d+)/.exec(test.out) ?? [];

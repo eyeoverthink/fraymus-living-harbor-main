@@ -3,12 +3,51 @@
  * Displays the 12 Ollama settler models playing Bed Wars, live console logs, and RCON controls.
  */
 
-import React, { useState } from 'react';
-import { minecraftArenaEngine, type MinecraftArenaState, type SettlerAgent } from '../shared/minecraftAiArena';
+import React, { useEffect, useState } from 'react';
+import { minecraftArenaEngine, type MinecraftArenaState, type SettlerAgent, type BridgeLiveState } from '../shared/minecraftAiArena';
 import { autonomousCityEngine, type SettlementState } from '../shared/autonomousCityLogic';
 
 interface MinecraftAiArenaModalProps {
   onClose: () => void;
+}
+
+function LivePlayersStrip() {
+  const live = minecraftArenaEngine.getLiveState();
+  const mode = minecraftArenaEngine.presentationMode();
+  if (mode === 'replay') return null;
+  return (
+    <div className={`mb-4 rounded-2xl border p-4 ${live?.live ? 'border-emerald-500/40 bg-emerald-950/30' : 'border-red-500/30 bg-red-950/20'}`}>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+          {live?.live ? '🟢 Live in the real world right now' : '🔴 Bridge unreachable — no live truth available'}
+        </h3>
+        {live?.live && typeof live.time === 'number' && (
+          <span className="text-[10px] font-mono text-slate-400">world tick {live.time}</span>
+        )}
+      </div>
+      {live?.live ? (
+        live.players.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {live.players.map((pl) => (
+              <div key={pl.name} className="px-3 py-2 rounded-lg bg-black/40 border border-emerald-500/20 text-xs">
+                <span className="font-bold text-emerald-200">{pl.name}</span>
+                {typeof pl.x === 'number' && (
+                  <span className="ml-2 font-mono text-slate-300">
+                    ({pl.x.toFixed(1)}, {pl.y?.toFixed(0)}, {pl.z?.toFixed(1)})
+                  </span>
+                )}
+                <span className="ml-2 text-[10px] text-slate-500">{pl.dimension?.replace('minecraft:', '') ?? ''}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400">Server is up — zero players online. The world is empty; no minds are walking it.</p>
+        )
+      ) : (
+        <p className="text-xs text-slate-400">{live?.error ? `Reason: ${live.error}` : 'Start: node tools/arena-bridge.mjs (needs the Paper server on 25565).'}</p>
+      )}
+    </div>
+  );
 }
 
 export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
@@ -18,20 +57,61 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
   const [commandInput, setCommandInput] = useState('');
   const [selectedSettler, setSelectedSettler] = useState<SettlerAgent>(snapshot.settlers[0]);
 
+  // Live bridge polling: while the modal is open, ask the real world how it
+  // is doing every 3 seconds. A dead bridge is a state, never an exception.
+  const [, setLiveState] = useState<BridgeLiveState | null>(null);
+  const [liveCmdError, setLiveCmdError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'live' | 'replay' | 'offline'>(() => minecraftArenaEngine.presentationMode());
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      const live = await minecraftArenaEngine.pollBridgeOnce(window.fetch.bind(window));
+      if (cancelled) return;
+      setLiveState(live);
+      setMode(minecraftArenaEngine.presentationMode());
+      setSnapshot(minecraftArenaEngine.getSnapshot());
+    };
+    tick();
+    const iv = window.setInterval(tick, 3000);
+    return () => { cancelled = true; window.clearInterval(iv); };
+  }, []);
+
   const refreshState = () => {
     setSnapshot(minecraftArenaEngine.getSnapshot());
   };
 
-  const handleTriggerWave = () => {
-    minecraftArenaEngine.triggerSpawnZombieWave();
+  const handleTriggerWave = async () => {
+    if (minecraftArenaEngine.presentationMode() === 'live') {
+      try {
+        setLiveCmdError(null);
+        await minecraftArenaEngine.sendLiveCommand(
+          window.fetch.bind(window),
+          'execute at @a run summon minecraft:zombie ~ ~3 ~',
+        );
+      } catch (err) {
+        setLiveCmdError(err instanceof Error ? err.message : String(err));
+      }
+    } else {
+      minecraftArenaEngine.triggerSpawnZombieWave();
+    }
     refreshState();
   };
 
-  const handleSendCommand = (e: React.FormEvent) => {
+  const handleSendCommand = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commandInput.trim()) return;
-    minecraftArenaEngine.sendConsoleCommand(commandInput);
+    const cmd = commandInput;
     setCommandInput('');
+    if (minecraftArenaEngine.presentationMode() === 'live') {
+      try {
+        setLiveCmdError(null);
+        await minecraftArenaEngine.sendLiveCommand(window.fetch.bind(window), cmd);
+      } catch (err) {
+        setLiveCmdError(err instanceof Error ? err.message : String(err));
+      }
+    } else {
+      minecraftArenaEngine.sendConsoleCommand(cmd);
+    }
     refreshState();
   };
 
@@ -49,13 +129,17 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900 via-zinc-900 to-amber-950/40 border-b border-amber-500/20">
           <div className="flex items-center space-x-3">
-            <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse" />
+            <div className={`w-3 h-3 rounded-full ${mode === 'live' ? 'bg-emerald-500' : mode === 'offline' ? 'bg-red-500' : 'bg-amber-500'} animate-pulse`} />
             <div>
               <h2 className="text-lg font-bold font-display tracking-wide text-amber-400 flex items-center gap-2">
                 FRAYMUS MINECRAFT AI ARENA <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Fraynix Civilization Lab</span>
               </h2>
               <p className="text-xs text-slate-400">
                 Owner: Vaughn D. Scott (EYEOVERTHINK® Productions LLC, Oakland) · {snapshot.serverVersion}
+                {' · '}
+                {mode === 'live' && <span className="text-emerald-400 font-semibold">LIVE — real Paper server via bridge</span>}
+                {mode === 'offline' && <span className="text-red-400 font-semibold">BRIDGE DOWN — start tools/arena-bridge.mjs for the real world</span>}
+                {mode === 'replay' && <span className="text-amber-400 font-semibold">REPLAY — scripted reenactment, not a live world</span>}
               </p>
             </div>
           </div>
@@ -102,6 +186,14 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
           
           {/* TAB 1: SETTLERS */}
           {activeTab === 'settlers' && (
+            <div>
+            <LivePlayersStrip />
+            <div className="mb-4 px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-950/30 text-xs text-amber-200/90">
+              The twelve settlers below are a <strong>scripted reenactment</strong> of the founding arena narrative — recorded fiction, not live agents.
+              {mode === 'live'
+                ? ' The real, breathing players are in the LIVE strip above.'
+                : ' Start the arena bridge (node tools/arena-bridge.mjs) and the real world appears above.'}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-1 space-y-2">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Founding Population (12 Models)</h3>
@@ -182,6 +274,7 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
                 </div>
               </div>
             </div>
+          </div>
           )}
 
           {/* TAB 2: BED WARS & CIVILIZATION MAP */}
@@ -263,6 +356,16 @@ export function MinecraftAiArenaModal({ onClose }: MinecraftAiArenaModalProps) {
                   Send RCON
                 </button>
               </form>
+              {liveCmdError && (
+                <div className="px-4 py-2.5 rounded-xl border border-red-500/40 bg-red-950/30 text-xs text-red-300 font-mono">
+                  Live command refused — {liveCmdError}
+                </div>
+              )}
+              {mode !== 'live' && (
+                <div className="px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-xs text-amber-200/80">
+                  Replay mode: commands below are answered by the script, not a server. Start the bridge for real RCON.
+                </div>
+              )}
             </div>
           )}
 

@@ -23,6 +23,22 @@ const RCON_HOST = arg("--rcon-host", "127.0.0.1");
 const RCON_PORT = Number(arg("--rcon-port", 25575));
 const RCON_PASSWORD = arg("--rcon-password", process.env.ARENA_RCON_PASSWORD || "apexlocal2026");
 
+// The owner's rule: a short list of safe commands, controls on this computer
+// only. The listener is loopback; this list is what may cross the wire into
+// the living world. Reads and honest chat only — plus the exact zombie-wave
+// summon the modal's button sends. Anything else is refused, not sanitized.
+const SAFE_COMMANDS = [
+  /^list$/,                                                    // who is online
+  /^say .{1,180}$/s,                                           // honest server-attributed chat
+  /^time query (daytime|gametime|day)$/,                       // clock reads
+  /^data get entity [A-Za-z0-9_]{3,16}( [A-Za-z]+)?$/,         // entity state reads
+  /^execute at @a run summon minecraft:zombie ~ ~[1-5] ~$/,    // the modal's wave, exactly
+];
+
+function commandAllowed(cmd) {
+  return SAFE_COMMANDS.some((re) => re.test(cmd));
+}
+
 // --- dependency-free RCON client (Source RCON protocol) ---
 // Same protocol implementation the apex-studio lane verified in production;
 // reimplemented here so living-harbor carries zero cross-repo dependency.
@@ -171,6 +187,12 @@ const server = http.createServer(async (req, res) => {
         if (!cmd || cmd.length > 200 || /[\r\n]/.test(cmd)) {
           res.writeHead(400, { "content-type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "missing/invalid command" }));
+          return;
+        }
+        if (!commandAllowed(cmd)) {
+          console.log(`[arena-bridge] refused (not on the safe list): ${cmd}`);
+          res.writeHead(403, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "not on the safe-command list — reads, say, and the zombie wave only" }));
           return;
         }
         console.log(`[arena-bridge] command: ${cmd}`);
